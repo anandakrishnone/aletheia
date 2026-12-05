@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -334,9 +335,12 @@ func upsertJSON(path, rootKey, name string, entry map[string]any) error {
 		return err
 	}
 	doc := map[string]any{}
-	if raw, err := os.ReadFile(path); err == nil && len(strings.TrimSpace(string(raw))) > 0 {
-		if err := json.Unmarshal(raw, &doc); err != nil {
-			return fmt.Errorf("invalid JSON in %s: %w", path, err)
+	if raw, err := os.ReadFile(path); err == nil {
+		raw = bytes.TrimSpace(bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF}))
+		if len(raw) > 0 {
+			if err := json.Unmarshal(raw, &doc); err != nil {
+				return fmt.Errorf("invalid JSON in %s: %w", path, err)
+			}
 		}
 	}
 	servers, _ := doc[rootKey].(map[string]any)
@@ -444,11 +448,33 @@ func findYAMLTopKey(doc, key string) int {
 }
 
 func atomicWriteFile(path string, data []byte, perm os.FileMode) error {
-	tmp := path + ".aletheia.tmp"
-	if err := os.WriteFile(tmp, data, perm); err != nil {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".aletheia-*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	tmpPath := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(perm); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
 }
 
 func fileExists(p string) bool {
