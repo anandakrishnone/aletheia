@@ -3,122 +3,98 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/logo-light.svg" />
-    <img src=".github/assets/logo-light.svg" alt="aletheia emblem" width="64" height="64" />
+    <img src=".github/assets/logo-light.svg" alt="aletheia" width="64" height="64" />
   </picture>
   <h1>aletheia</h1>
-  <p><strong>Local-first WhatsApp and Samsung call evidence for your AI agents, over MCP.</strong></p>
-  <p>One pure-Go binary. Strict opt-in indexing. Deterministic analytics and cited claim checks.</p>
+  <p><strong>WhatsApp and Samsung call evidence for your local AI agents, over MCP.</strong></p>
+  <p>One Go binary. Runs on your machine. Opt in one contact, sync calls and texts, verify claims.</p>
 </div>
 
 <p align="center">
   <a href="https://github.com/anandakrishnone/aletheia/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/license-MIT-181A1F?style=flat&labelColor=0B0C0F" /><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/badge/license-MIT-101114?style=flat&labelColor=F4F5F7" /><img src="https://img.shields.io/badge/license-MIT-101114?style=flat&labelColor=F4F5F7" alt="MIT License" /></picture></a>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Go-1.24%2B%20·%20Zero%20CGO-181A1F?style=flat&labelColor=0B0C0F" /><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/badge/Go-1.24%2B%20·%20Zero%20CGO-101114?style=flat&labelColor=F4F5F7" /><img src="https://img.shields.io/badge/Go-1.24%2B%20·%20Zero%20CGO-101114?style=flat&labelColor=F4F5F7" alt="Go 1.24+, Zero CGO" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/macOS%20·%20Linux%20·%20Windows-Pure%20Go-181A1F?style=flat&labelColor=0B0C0F" /><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/badge/macOS%20·%20Linux%20·%20Windows-Pure%20Go-101114?style=flat&labelColor=F4F5F7" /><img src="https://img.shields.io/badge/macOS%20·%20Linux%20·%20Windows-Pure%20Go-101114?style=flat&labelColor=F4F5F7" alt="macOS, Linux, Windows, Pure Go" /></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/MCP-9%20tools%20·%203%20prompts-181A1F?style=flat&labelColor=0B0C0F" /><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/badge/MCP-9%20tools%20·%203%20prompts-101114?style=flat&labelColor=F4F5F7" /><img src="https://img.shields.io/badge/MCP-9%20tools%20·%203%20prompts-101114?style=flat&labelColor=F4F5F7" alt="MCP 9 tools, 3 prompts" /></picture>
   <a href="https://github.com/anandakrishnone/aletheia/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/stars/anandakrishnone/aletheia?label=stars&style=flat&logo=github&logoColor=F7F8FA&labelColor=0B0C0F&color=181A1F" /><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/github/stars/anandakrishnone/aletheia?label=stars&style=flat&logo=github&logoColor=101114&labelColor=F4F5F7&color=101114" /><img src="https://img.shields.io/github/stars/anandakrishnone/aletheia?label=stars&style=flat&logo=github&logoColor=101114&labelColor=F4F5F7&color=101114" alt="GitHub Stars" /></picture></a>
 </p>
 
 <p align="center">
-  <a href="#quickstart">Quickstart</a> &nbsp;·&nbsp;
+  <a href="#install">Install</a> &nbsp;·&nbsp;
   <a href="#tools">Tools</a> &nbsp;·&nbsp;
-  <a href="#transcription">Transcription</a> &nbsp;·&nbsp;
+  <a href="#agents">Agents</a> &nbsp;·&nbsp;
+  <a href="#speed">Speed</a> &nbsp;·&nbsp;
   <a href="#how-it-works">Architecture</a> &nbsp;·&nbsp;
   <a href="#privacy--safety">Privacy</a> &nbsp;·&nbsp;
-  <a href="#cli">CLI</a> &nbsp;·&nbsp;
-  <a href="#build-from-source">Build</a>
+  <a href="#cli">CLI</a>
 </p>
 
 <br />
 
-`aletheia` (Greek: *unconcealed truth*) connects opt-in WhatsApp chats and Samsung built-in call recordings into a local SQLite + FTS5 index, then exposes deterministic analytics and cited verification tools over MCP `stdio`.
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/walkthrough-dark.gif" />
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/walkthrough-light.gif" />
+    <img src=".github/assets/walkthrough-light.gif" alt="aletheia walkthrough" width="100%" />
+  </picture>
+</div>
 
-No cloud sync, Docker containers, or bulk archive scraping. Contacts you do not opt in are never pulled from your phone or written to SQLite.
+<br />
 
-## Quickstart
+`aletheia` (Greek: *unconcealed truth*) indexes explicitly opted-in WhatsApp chats and Samsung built-in call recordings into a local SQLite + FTS5 store, and exposes deterministic analytics and cited verification tools over MCP to Claude Code, Antigravity, Cursor, Codex, Windsurf, Zed, OpenCode, and 11 more local AI hosts.
+
+No Docker, Node, cloud relays, or bulk contact scraping. Contacts you do not opt in never leave your phone or enter SQLite.
+
+## Install
 
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icons/label-quickstart-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/icons/label-quickstart-light.svg" />
-    <img src=".github/assets/icons/label-quickstart-light.svg" alt="Opt in a contact" width="164" height="24" />
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icons/install-label-agent-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/icons/install-label-agent-light.svg" />
+    <img src=".github/assets/icons/install-label-agent-light.svg" alt="Ask your AI agent" width="151" height="24" />
   </picture>
 </p>
 
-```bash
-go install github.com/anandakrishnone/aletheia/cmd/aletheia@latest
-
-aletheia person add "Rahul Sharma" \
-  --wa-chat "Rahul Sharma" \
-  --phone "+91 98765 43210" \
-  --call-match "Rahul Sharma,Rahul" \
-  --role "Co-founder" \
-  --relationship "Business partner" \
-  --notes "Verify timeline of invoice payments and vendor commitments"
+```text
+Install and connect https://github.com/anandakrishnone/aletheia
 ```
 
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icons/label-whatsapp-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/icons/label-whatsapp-light.svg" />
-    <img src=".github/assets/icons/label-whatsapp-light.svg" alt="Sync WhatsApp chat" width="184" height="24" />
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icons/install-label-unix-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/icons/install-label-unix-light.svg" />
+    <img src=".github/assets/icons/install-label-unix-light.svg" alt="macOS &amp; Linux" width="179" height="24" />
   </picture>
 </p>
 
 ```bash
-# Via local waconnect CLI (exports only the selected contact)
-aletheia sync whatsapp --person "Rahul Sharma"
-
-# Or from a standard WhatsApp mobile .zip or .txt export
-aletheia sync whatsapp --person "Rahul Sharma" --file ~/Downloads/"WhatsApp Chat with Rahul Sharma.zip"
+curl -fsSL https://raw.githubusercontent.com/anandakrishnone/aletheia/main/install.sh | sh
+~/.local/bin/aletheia connect --agent auto
 ```
 
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icons/label-samsung-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/icons/label-samsung-light.svg" />
-    <img src=".github/assets/icons/label-samsung-light.svg" alt="Sync Samsung call recordings" width="242" height="24" />
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icons/install-label-windows-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/icons/install-label-windows-light.svg" />
+    <img src=".github/assets/icons/install-label-windows-light.svg" alt="Windows" width="115" height="24" />
+  </picture>
+</p>
+
+```powershell
+irm https://raw.githubusercontent.com/anandakrishnone/aletheia/main/install.ps1 | iex
+aletheia connect --agent auto
+```
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icons/install-label-sync-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/icons/install-label-sync-light.svg" />
+    <img src=".github/assets/icons/install-label-sync-light.svg" alt="Opt in &amp; sync" width="180" height="24" />
   </picture>
 </p>
 
 ```bash
-# Preview matching recordings on your phone (/sdcard/Recordings/Call/ and /sdcard/Call/)
-aletheia sync calls --person "Rahul Sharma" --via adb --dry-run
-
-# Pull only matching recordings via ADB, or scan a local folder
-aletheia sync calls --person "Rahul Sharma" --via adb
-aletheia sync calls --person "Rahul Sharma" --folder ~/Recordings/Call
-```
-
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icons/label-transcribe-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/icons/label-transcribe-light.svg" />
-    <img src=".github/assets/icons/label-transcribe-light.svg" alt="Transcribe recordings" width="188" height="24" />
-  </picture>
-</p>
-
-```bash
-aletheia transcribe --person "Rahul Sharma" --backend agent-native  # Default: expose local .m4a paths to multimodal agents
-aletheia transcribe --person "Rahul Sharma" --backend gemini        # Optional: GEMINI_API_KEY (code-mixed speech)
-aletheia transcribe --person "Rahul Sharma" --backend whisper       # Optional: local whisper-cli / whisper CLI
-```
-
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icons/label-mcp-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/icons/label-mcp-light.svg" />
-    <img src=".github/assets/icons/label-mcp-light.svg" alt="Connect MCP client" width="178" height="24" />
-  </picture>
-</p>
-
-```json
-{
-  "mcpServers": {
-    "aletheia": {
-      "command": "aletheia",
-      "args": ["serve"]
-    }
-  }
-}
+aletheia person add "Rahul Sharma" --wa-chat "Rahul Sharma" --call-match "Rahul Sharma,Rahul" --role "Co-founder"
+aletheia sync whatsapp --person "Rahul Sharma"              # via local waconnect (or --file chat.zip)
+aletheia sync calls --person "Rahul Sharma" --via adb       # pulls only Rahul's Samsung .m4a recordings
 ```
 
 <details>
@@ -126,23 +102,23 @@ aletheia transcribe --person "Rahul Sharma" --backend whisper       # Optional: 
 
 <br />
 
-Machine-readable setup and tool playbooks live in [`llms.txt`](llms.txt) and [`SKILL.md`](SKILL.md).
+Machine-readable setup guides live in [`llms.txt`](llms.txt) and [`SKILL.md`](SKILL.md).
 
-1. Run `aletheia status` to verify local `waconnect`, `adb`, `ffmpeg`, `ffprobe`, and `whisper` binaries.
-2. Add a contact in the terminal with `aletheia person add`, sync WhatsApp and Samsung calls, then register `aletheia serve` as a `stdio` MCP server.
-3. Call `list_people`, `set_person_context`, `get_person_stats`, `call_vs_text_diff`, or `check_claim` from chat.
+1. Run the platform installer above (or `./install.sh` from a local clone).
+2. Run `~/.local/bin/aletheia connect --agent auto --json` (or `aletheia connect --agent auto --json` on Windows).
+3. Opt in a contact in the terminal (`aletheia person add`), sync WhatsApp and Samsung calls, then inspect via `list_people`, `get_person_stats`, `call_vs_text_diff`, or `check_claim`.
 
 </details>
 
 ## Tools
 
-9 deterministic MCP tools, 3 evidence-backed prompts, and 2 resources over `stdio`.
+9 consolidated tools (`~1,700` tokens total): 8 core analysis and verification tools below plus `list_people`, 3 prompts, and 2 resources.
 
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/tools-grid-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/tools-grid-light.svg" />
-    <img src=".github/assets/tools-grid-light.svg" alt="9 aletheia MCP tools: list_people, set_person_context, get_person_stats, get_timeline, search_evidence, call_vs_text_diff, check_claim, save_call_transcript, export_report" width="100%" />
+    <img src=".github/assets/tools-grid-light.svg" alt="8 core aletheia MCP tools split into Read and Analyze (get_person_stats, get_timeline, search_evidence, call_vs_text_diff) and Context, Verify, and Export (set_person_context, check_claim, save_call_transcript, export_report)" width="100%" />
   </picture>
 </div>
 
@@ -150,30 +126,70 @@ Machine-readable setup and tool playbooks live in [`llms.txt`](llms.txt) and [`S
 
 | MCP Primitive | Available |
 | :--- | :--- |
+| **Directory** | `list_people` · `aletheia://people` · `aletheia://person/{person}` |
 | **Prompts** | `analyze-person` · `verify-claim` · `call-vs-text-diff` |
-| **Resources** | `aletheia://people` · `aletheia://person/{person}` |
+
+<details>
+<summary>Pluggable call transcription backends (<code>agent-native</code>, <code>gemini</code>, <code>whisper</code>)</summary>
+
+<br />
+
+| Backend | How it works | Requirement |
+| :--- | :--- | :--- |
+| `agent-native` *(default)* | Leaves `.m4a` files 100% local; MCP tools return `audio_path` so multimodal agents transcribe and cache via `save_call_transcript` | None |
+| `gemini` | Sends audio directly via Gemini REST API (inline under 15 MiB, resumable Files API above 15 MiB) with a multilingual/code-mixed JSON diarization prompt | `GEMINI_API_KEY` |
+| `whisper` | Runs 100% offline via local `whisper-cli` (`whisper.cpp` + `ffmpeg` 16 kHz mono `.wav` conversion) or OpenAI `whisper` CLI | `whisper-cli` + `ffmpeg`, or `whisper` |
+
+</details>
 
 <details>
 <summary>What's intentionally not included</summary>
 
 <br />
 
-- **Bulk contact ingestion.** Neither WhatsApp chats nor Samsung call folders are ever scanned into SQLite without an explicit `aletheia person add` entry.
+- **Bulk contact ingestion.** Neither WhatsApp archives nor Samsung call folders are ever scanned into SQLite without an explicit `aletheia person add` entry.
 - **MCP-initiated contact enrollment.** Adding or removing contacts stays CLI-only so prompt injection inside a chat cannot pull unselected contacts from your phone.
-- **Psychological or clinical diagnosis.** Prompts enforce factual timelines, verbatim quotes, and explicit disclosure of untranscribed recordings.
-- **Sending messages or modifying phone state.** Aletheia is strictly a local read, indexing, and analysis layer; ADB only lists and pulls matching audio files.
+- **Clinical or psychological diagnoses.** All built-in prompts require cited timestamps, verbatim excerpts, and explicit reporting of untranscribed calls.
+- **Writing to WhatsApp or modifying phone files.** Aletheia is strictly local read, indexing, and verification; ADB only lists and pulls matching audio files.
 
 </details>
 
-## Transcription
+## Agents
 
-Call transcription is pluggable and cached in local SQLite + FTS5 once completed.
+<p align="center">Currently available to</p>
 
-| Backend | Behavior | Requirements |
-| :--- | :--- | :--- |
-| `agent-native` *(default)* | Leaves audio 100% local; MCP tools return `audio_path` for pending `.m4a` calls so multimodal agents transcribe and cache via `save_call_transcript` | None |
-| `gemini` | Sends audio directly via Gemini REST API (inline under 15 MiB, resumable Files API above 15 MiB) with a multilingual/code-mixed JSON diarization prompt | `GEMINI_API_KEY` |
-| `whisper` | Runs 100% offline via local `whisper-cli` (`whisper.cpp`, auto-converting `.m4a` to 16 kHz mono `.wav` via `ffmpeg`) or OpenAI `whisper` CLI | `whisper-cli` + `ffmpeg`, or `whisper` |
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/agents-strip-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/agents-strip-light.svg" />
+    <img src=".github/assets/agents-strip-light.svg" alt="18 supported AI agents: Claude Code, Antigravity, Cursor, Claude Desktop, Codex, Gemini CLI, VS Code, OpenClaw, Windsurf, OpenCode, Zed, Cline, Kiro, Trae, Roo Code, Amp, Goose, LM Studio" width="620" height="124" />
+  </picture>
+</p>
+
+<p align="center">
+  <b><code>aletheia connect --agent auto</code></b><br />
+  detects and configures all 18 supported hosts automatically without touching your other MCP servers.
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/agents-note-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/agents-note-light.svg" />
+    <img src=".github/assets/agents-note-light.svg" alt="Using another MCP client? Run aletheia connect --no-write --json to print a ready-to-paste config snippet." width="100%" />
+  </picture>
+</p>
+
+## Speed
+
+Measured on Apple M4 (`CGO_ENABLED=0`, 2,000 WhatsApp messages, 100 transcribed calls, 25 opted-in contacts).
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/benchmarks-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/benchmarks-light.svg" />
+    <img src=".github/assets/benchmarks-light.svg" alt="aletheia benchmarks on Apple M4: ResolvePerson 0.17 ms, tools/list 0.27 ms, search_evidence 0.69 ms, check_claim 3.05 ms, get_person_stats 4.82 ms" width="100%" />
+  </picture>
+</div>
 
 ## How It Works
 
@@ -181,13 +197,13 @@ Call transcription is pluggable and cached in local SQLite + FTS5 once completed
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/architecture-light.svg" />
-    <img src=".github/assets/architecture-light.svg" alt="aletheia local architecture: WhatsApp and Samsung Calls feed into aletheia core SQLite FTS5 engine, serving local stdio MCP hosts and Markdown or JSON dossiers" width="100%" />
+    <img src=".github/assets/architecture-light.svg" alt="aletheia local architecture" width="100%" />
   </picture>
 </div>
 
 <br />
 
-WhatsApp chats (via `waconnect export -chat <name> -format json` or `.zip`/`.txt` exports) and Samsung call recordings (`Call recording <Contact>_<YYMMDD>_<HHMMSS>.m4a` and legacy `Call_<Contact>_<YYMMDD>_<HHMMSS>.m4a` from `/sdcard/Recordings/Call/` and `/sdcard/Call/`) are filtered strictly against opted-in contacts and indexed into `~/.aletheia/aletheia.db`. SQLite triggers maintain a single `evidence_fts` FTS5 table in O(1) across both messages and call transcripts, served to any local AI host over `aletheia serve` (`stdio`).
+WhatsApp chats (via `waconnect export -chat <name> -format json` or standard `.zip`/`.txt` exports) and Samsung built-in call recordings (`Call recording <Contact>_<YYMMDD>_<HHMMSS>.m4a` and legacy `Call_<Contact>_<YYMMDD>_<HHMMSS>.m4a` from `/sdcard/Recordings/Call/` and `/sdcard/Call/`) are filtered strictly against opted-in contacts and indexed into `~/.aletheia/aletheia.db` (`0600`). SQLite triggers maintain one unified `evidence_fts` FTS5 index in O(1) across both chats and call transcripts, served to local AI hosts over `aletheia serve` (`stdio`).
 
 ## Privacy & Safety
 
@@ -195,11 +211,20 @@ WhatsApp chats (via `waconnect export -chat <name> -format json` or `.zip`/`.txt
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/privacy-grid-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/privacy-grid-light.svg" />
-    <img src=".github/assets/privacy-grid-light.svg" alt="aletheia privacy and safety guarantees: strict opt-in gate, selective ADB pull, local only storage, CLI-only enrollment, prompt isolation, non-diagnostic prompts" width="100%" />
+    <img src=".github/assets/privacy-grid-light.svg" alt="aletheia privacy and safety guarantees: strict opt-in gate, selective ADB pull, local only storage, CLI-only enrollment, prompt isolation, and non-diagnostic prompts" width="100%" />
   </picture>
 </div>
 
 ## CLI
+
+**Setup & connect**
+
+```bash
+aletheia connect --agent auto               # Auto-detect and wire all installed AI hosts
+aletheia connect --no-write --json          # Preview ready-to-paste MCP config snippets
+aletheia status                             # Check local DB totals and installed helpers
+aletheia serve                              # Run the MCP server over stdio
+```
 
 **Opt-in contacts**
 
@@ -218,33 +243,32 @@ aletheia sync calls --person "Rahul" --via adb --dry-run             # Preview S
 aletheia sync calls --person "Rahul" --folder ~/Recordings/Call      # Scan a local recordings dir
 ```
 
-**Transcription, export & MCP**
+**Transcription & export**
 
 ```bash
 aletheia transcribe --person "Rahul" --backend agent-native          # List pending .m4a paths
+aletheia transcribe --person "Rahul" --backend gemini                # Gemini API (code-mixed speech)
 aletheia transcribe --person "Rahul" --backend whisper               # Offline Whisper transcription
 aletheia export --person "Rahul" --format md                         # Write Markdown or JSON dossier
-aletheia serve                                                       # Run MCP server over stdio
-aletheia status                                                      # Show index and local tools
 ```
 
 ## Build from Source
 
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icons/label-go-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/icons/label-go-light.svg" />
-    <img src=".github/assets/icons/label-go-light.svg" alt="Pure Go, zero CGO" width="167" height="24" />
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icons/build-label-go-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/icons/build-label-go-light.svg" />
+    <img src=".github/assets/icons/build-label-go-light.svg" alt="Pure Go, zero CGO" width="167" height="24" />
   </picture>
 </p>
 
 ```bash
 git clone https://github.com/anandakrishnone/aletheia.git && cd aletheia
-CGO_ENABLED=0 go build -o bin/aletheia ./cmd/aletheia
-go test -race ./...
+CGO_ENABLED=0 go build -o ~/.local/bin/aletheia ./cmd/aletheia
+CGO_ENABLED=0 go test ./...
 ```
 
-Requires Go 1.24+ (see [`go.mod`](go.mod)), with no CGO or external C libraries.
+Requires Go 1.24+ (see [`go.mod`](go.mod)), with no CGO or external system libraries.
 
 <br />
 
@@ -254,7 +278,22 @@ Requires Go 1.24+ (see [`go.mod`](go.mod)), with no CGO or external C libraries.
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/footer-divider-light.svg" />
     <img src=".github/assets/footer-divider-light.svg" alt="" width="112" height="8" />
   </picture>
-  <br />
-  <br />
-  <p>Built with <a href="https://github.com/modelcontextprotocol/go-sdk">modelcontextprotocol/go-sdk</a> and <a href="https://gitlab.com/cznic/sqlite">modernc.org/sqlite</a> by <a href="https://github.com/anandakrishnone">@anandakrishnone</a>.</p>
 </div>
+
+<br />
+
+<p align="center">
+  Built with <a href="https://github.com/modelcontextprotocol/go-sdk">go-sdk</a> and <a href="https://gitlab.com/cznic/sqlite">modernc.org/sqlite</a>.
+</p>
+
+<br />
+
+<p align="center">
+  <a href="https://github.com/anandakrishnone">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/footer-pill-dark.svg" />
+      <source media="(prefers-color-scheme: light)" srcset=".github/assets/footer-pill-light.svg" />
+      <img src=".github/assets/footer-pill-light.svg" alt="anandakrishnone" width="176" height="40" />
+    </picture>
+  </a>
+</p>
