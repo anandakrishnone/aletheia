@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/anandakrishnone/aletheia/internal/store"
@@ -130,5 +131,87 @@ func TestWhisperJSONParsers(t *testing.T) {
 	res2, err := parseOpenAIWhisperJSON(oaiRaw, "/tmp/b.m4a")
 	if err != nil || res2.Language != "ta" || len(res2.Segments) != 1 {
 		t.Fatalf("unexpected openai whisper parse: %+v err=%v", res2, err)
+	}
+}
+
+func TestWhisperBackendsAndHelpers(t *testing.T) {
+	// Helper coverage: audioMIMEType, stripCodeFences, New errors, Name().
+	mimeCases := map[string]string{
+		"a.m4a": "audio/mp4", "a.mp4": "audio/mp4", "a.mp3": "audio/mpeg",
+		"a.wav": "audio/wav", "a.ogg": "audio/ogg", "a.opus": "audio/ogg",
+		"a.amr": "audio/amr", "a.3gp": "audio/3gpp", "a.aac": "audio/aac",
+		"a.bin": "audio/mp4",
+	}
+	for path, want := range mimeCases {
+		if got := audioMIMEType(path); got != want {
+			t.Errorf("audioMIMEType(%q) = %q, want %q", path, got, want)
+		}
+	}
+	if got := stripCodeFences("```json\n{\"a\":1}\n```"); got != `{"a":1}` {
+		t.Fatalf("stripCodeFences unexpected: %q", got)
+	}
+	if _, err := New(Config{Backend: "unknown-backend"}); err == nil {
+		t.Fatalf("expected error on unknown backend")
+	}
+	t.Setenv("GEMINI_API_KEY", "")
+	t.Setenv("GOOGLE_API_KEY", "")
+	if _, err := New(Config{Backend: "gemini"}); err == nil {
+		t.Fatalf("expected error when gemini key missing")
+	}
+
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell script test helper")
+	}
+
+	binDir := t.TempDir()
+	audioFile := filepath.Join(binDir, "sample_call.m4a")
+	_ = os.WriteFile(audioFile, []byte("mock-audio"), 0o600)
+
+	// Fake ffmpeg + whisper-cli (whisper.cpp).
+	fakeFFmpeg := filepath.Join(binDir, "ffmpeg")
+	_ = os.WriteFile(fakeFFmpeg, []byte("#!/bin/sh\nfor last; do true; done\nprintf 'RIFF' > \"$last\"\n"), 0o755)
+
+	fakeCPP := filepath.Join(binDir, "whisper-cli")
+	_ = os.WriteFile(fakeCPP, []byte(`#!/bin/sh
+OUT=""
+while [ $# -gt 0 ]; do
+  if [ "$1" = "-of" ]; then OUT="$2"; shift 2; continue; fi
+  shift
+done
+printf '{"result":{"language":"en"},"transcription":[{"offsets":{"from":0,"to":1500},"text":"Confirmed Friday."}]}' > "${OUT}.json"
+`), 0o755)
+
+	trCPP, err := New(Config{Backend: "whisper", WhisperBin: fakeCPP, WhisperModel: "/tmp/ggml-tiny.bin", FFmpegBin: fakeFFmpeg, Language: "en"})
+	if err != nil || trCPP.Name() != "whisper" {
+		t.Fatalf("New whisper-cli failed: %v", err)
+	}
+	resCPP, err := trCPP.Transcribe(context.Background(), store.Call{ID: 10, LocalPath: audioFile})
+	if err != nil || resCPP.Text != "Confirmed Friday." || resCPP.Language != "en" {
+		t.Fatalf("whisper-cli transcribe failed: %+v err=%v", resCPP, err)
+	}
+
+	// Fake OpenAI whisper CLI.
+	fakeOAI := filepath.Join(binDir, "whisper")
+	_ = os.WriteFile(fakeOAI, []byte(`#!/bin/sh
+OUTDIR=""
+while [ $# -gt 0 ]; do
+  if [ "$1" = "--output_dir" ]; then OUTDIR="$2"; shift 2; continue; fi
+  shift
+done
+printf '{"language":"hi","text":"Kal bhej dunga","segments":[{"start":0,"end":2,"text":"Kal bhej dunga"}]}' > "${OUTDIR}/sample_call.json"
+`), 0o755)
+
+	trOAI, err := New(Config{Backend: "whisper", WhisperBin: fakeOAI, Language: "hi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resOAI, err := trOAI.Transcribe(context.Background(), store.Call{ID: 11, LocalPath: audioFile})
+	if err != nil || resOAI.Text != "Kal bhej dunga" || resOAI.Language != "hi" {
+		t.Fatalf("openai whisper transcribe failed: %+v err=%v", resOAI, err)
+	}
+
+	// Missing local path error check.
+	if _, err := trOAI.Transcribe(context.Background(), store.Call{ID: 12}); err == nil {
+		t.Fatalf("expected error on missing local path")
 	}
 }
