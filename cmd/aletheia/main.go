@@ -17,6 +17,7 @@ import (
 	"github.com/anandakrishnone/aletheia/internal/analytics"
 	"github.com/anandakrishnone/aletheia/internal/ingest"
 	"github.com/anandakrishnone/aletheia/internal/mcpserver"
+	"github.com/anandakrishnone/aletheia/internal/setup"
 	"github.com/anandakrishnone/aletheia/internal/store"
 	"github.com/anandakrishnone/aletheia/internal/transcribe"
 )
@@ -48,6 +49,8 @@ func run(ctx context.Context, args []string) error {
 	case "version", "-v", "--version":
 		fmt.Printf("aletheia %s\n", version)
 		return nil
+	case "connect":
+		return runConnect(ctx, rest)
 	case "person":
 		return runPerson(ctx, rest)
 	case "sync":
@@ -98,6 +101,80 @@ func openStore(dir string) (*store.Store, string, error) {
 		return nil, "", err
 	}
 	return st, dataDir, nil
+}
+
+// --- connect ---
+
+func runConnect(_ context.Context, args []string) error {
+	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
+	dir := fs.String("dir", "", "Optional custom data directory to pass to `aletheia serve --dir`")
+	agent := fs.String("agent", "auto", "Target AI host(s): auto, all, or comma-separated host names")
+	noWrite := fs.Bool("no-write", false, "Print config snippets without writing host files")
+	asJSON := fs.Bool("json", false, "Output structured JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	exePath, err := os.Executable()
+	if err != nil || strings.TrimSpace(exePath) == "" {
+		exePath = "aletheia"
+	}
+	if resolved, err := filepath.EvalSymlinks(exePath); err == nil {
+		exePath = resolved
+	}
+
+	var targets []string
+	switch strings.ToLower(strings.TrimSpace(*agent)) {
+	case "", "auto":
+		targets = setup.DetectInstalled(home)
+	case "all":
+		targets = append([]string(nil), setup.SupportedTargets...)
+	default:
+		targets = splitCSV(*agent)
+	}
+
+	explicitDir := ""
+	if strings.TrimSpace(*dir) != "" {
+		explicitDir = expandHome(*dir)
+	}
+	results := make([]setup.TargetResult, 0, len(targets))
+	for _, t := range targets {
+		results = append(results, setup.ConfigureTarget(t, home, exePath, explicitDir, *noWrite))
+	}
+
+	if *asJSON {
+		out := map[string]any{
+			"ok":                true,
+			"service":           "aletheia",
+			"version":           version,
+			"executable":        exePath,
+			"dry_run":           *noWrite,
+			"configured_agents": results,
+		}
+		b, _ := json.MarshalIndent(out, "", "  ")
+		fmt.Println(string(b))
+		return nil
+	}
+
+	if *noWrite {
+		fmt.Println("aletheia connect (dry run; no files written):")
+	} else {
+		fmt.Println("aletheia connect:")
+	}
+	for _, r := range results {
+		state := "preview"
+		if r.Applied {
+			state = "wired"
+		} else if r.Error != "" {
+			state = "error: " + r.Error
+		}
+		fmt.Printf("  [%-7s] %-15s %s\n", state, r.Agent, fallback(r.ConfigPath, "(generic stdio snippet)"))
+	}
+	return nil
 }
 
 // --- person ---
@@ -600,6 +677,7 @@ func printUsage() {
 	fmt.Printf(`aletheia %s — 100%% local-first MCP server & CLI for opt-in WhatsApp + Samsung call evidence
 
 Usage:
+  aletheia connect [flags]              Auto-detect and wire local AI hosts over MCP stdio
   aletheia person add <name> [flags]    Explicitly opt in a contact (privacy gate)
   aletheia person list                  List opted-in contacts and indexed counts
   aletheia person remove <person>       Purge a contact and all their indexed data
