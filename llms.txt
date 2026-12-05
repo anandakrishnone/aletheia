@@ -12,6 +12,8 @@ Goal: Connect this AI agent to the user's explicitly opted-in WhatsApp chats and
 2. Auto-detect and wire all installed AI hosts over MCP stdio without touching other MCP servers:
    ~/.local/bin/aletheia connect --agent auto --json
 
+3. Updating an existing install preserves `~/.aletheia/` (`aletheia.db`, audio, and reports) in place; re-run the installer, run `aletheia connect --agent auto`, and reload MCP in the host client.
+
 ## Opt-In Enrollment & Sync (CLI-only privacy boundary)
 
 1. Verify local helpers (`waconnect`, `adb`, `ffmpeg`, `ffprobe`, `whisper`):
