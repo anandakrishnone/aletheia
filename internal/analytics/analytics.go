@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/anandakrishnone/aletheia/internal/store"
 )
@@ -82,10 +84,10 @@ func ComputePersonStats(ctx context.Context, st *store.Store, person store.Perso
 		ps.WindowBefore = time.Unix(beforeTS, 0).In(loc).Format(time.RFC3339)
 	}
 
-	activeDays := make(map[string]bool)
-	termCounts := make(map[string]int)
+	activeDays := make(map[int]struct{}, 64)
+	termCounts := make(map[string]int, 128)
 	var firstTS, lastTS int64
-	trackTS := func(ts int64) {
+	trackTS := func(ts int64, t time.Time) {
 		if ts <= 0 {
 			return
 		}
@@ -95,22 +97,25 @@ func ComputePersonStats(ctx context.Context, st *store.Store, person store.Perso
 		if ts > lastTS {
 			lastTS = ts
 		}
-		activeDays[time.Unix(ts, 0).In(loc).Format("2006-01-02")] = true
+		y, mo, d := t.Date()
+		activeDays[y*10000+int(mo)*100+d] = struct{}{}
 	}
 
 	var charsMe, charsThem int
 	var myRepliesMin, theirRepliesMin []float64
 	var maxGapSec int64
-	hourCounts := make([]int, 24)
+	var hourCounts [24]int
+	var weekdayCounts [7]int
 
 	const sessionGapSec = 4 * 3600
 	const replyCapSec = 24 * 3600
 
 	for i, m := range msgs {
-		trackTS(m.Timestamp)
+		t := time.Unix(m.Timestamp, 0).In(loc)
+		trackTS(m.Timestamp, t)
 		ps.TotalMessages++
 		text := m.EffectiveText()
-		runeLen := len([]rune(text))
+		runeLen := utf8.RuneCountInString(text)
 		if m.FromMe {
 			ps.MessagesFromMe++
 			charsMe += runeLen
@@ -121,10 +126,8 @@ func ComputePersonStats(ctx context.Context, st *store.Store, person store.Perso
 		if m.MsgType != "" && m.MsgType != "text" {
 			ps.MediaMessages++
 		}
-		t := time.Unix(m.Timestamp, 0).In(loc)
 		hourCounts[t.Hour()]++
-		ps.HourlyMessages[fmt.Sprintf("%02d", t.Hour())]++
-		ps.WeekdayMessages[t.Weekday().String()[:3]]++
+		weekdayCounts[t.Weekday()]++
 		countTerms(termCounts, text)
 
 		if i == 0 {
@@ -158,6 +161,17 @@ func ComputePersonStats(ctx context.Context, st *store.Store, person store.Perso
 		}
 	}
 
+	for h, cnt := range hourCounts {
+		if cnt > 0 {
+			ps.HourlyMessages[hourKeys[h]] = cnt
+		}
+	}
+	for wd, cnt := range weekdayCounts {
+		if cnt > 0 {
+			ps.WeekdayMessages[weekdayKeys[wd]] = cnt
+		}
+	}
+
 	if ps.MessagesFromMe > 0 {
 		ps.AvgCharsMe = round2(float64(charsMe) / float64(ps.MessagesFromMe))
 	}
@@ -169,13 +183,17 @@ func ComputePersonStats(ctx context.Context, st *store.Store, person store.Perso
 	ps.TheirReplyMedianMin = round2(percentile(theirRepliesMin, 50))
 	ps.TheirReplyP90Min = round2(percentile(theirRepliesMin, 90))
 	ps.LongestSilenceHours = round2(float64(maxGapSec) / 3600.0)
-	ps.PeakTextHour = argMax(hourCounts)
+	ps.PeakTextHour = argMax(hourCounts[:])
 
 	// Call stats
-	callHours := make([]int, 24)
+	var callHours [24]int
 	var totalCallSec, maxCallSec float64
 	for _, c := range calls {
-		trackTS(c.StartedAt)
+		if c.StartedAt > 0 {
+			ct := time.Unix(c.StartedAt, 0).In(loc)
+			trackTS(c.StartedAt, ct)
+			callHours[ct.Hour()]++
+		}
 		ps.TotalCalls++
 		if c.TranscriptStatus == "transcribed" {
 			ps.TranscribedCalls++
@@ -187,16 +205,13 @@ func ComputePersonStats(ctx context.Context, st *store.Store, person store.Perso
 		if c.DurationSec > maxCallSec {
 			maxCallSec = c.DurationSec
 		}
-		if c.StartedAt > 0 {
-			callHours[time.Unix(c.StartedAt, 0).In(loc).Hour()]++
-		}
 	}
 	ps.TotalCallMinutes = round2(totalCallSec / 60.0)
 	if ps.TotalCalls > 0 {
 		ps.AvgCallMinutes = round2((totalCallSec / float64(ps.TotalCalls)) / 60.0)
 	}
 	ps.LongestCallMinutes = round2(maxCallSec / 60.0)
-	ps.PeakCallHour = argMax(callHours)
+	ps.PeakCallHour = argMax(callHours[:])
 
 	ps.ActiveDays = len(activeDays)
 	if firstTS > 0 {
@@ -275,7 +290,7 @@ func BuildTimeline(ctx context.Context, st *store.Store, person store.Person, op
 				Time:      time.Unix(m.Timestamp, 0).In(loc).Format("2006-01-02 15:04:05"),
 				Speaker:   speaker,
 				FromMe:    m.FromMe,
-				Text:      m.EffectiveText(),
+				Text:      store.RedactOTP(m.EffectiveText()),
 				MsgType:   m.MsgType,
 			})
 		}
@@ -292,8 +307,8 @@ func BuildTimeline(ctx context.Context, st *store.Store, person store.Person, op
 				Timestamp:        c.StartedAt,
 				Time:             time.Unix(c.StartedAt, 0).In(loc).Format("2006-01-02 15:04:05"),
 				Speaker:          c.ContactLabel,
-				Text:             c.TranscriptText,
-				Summary:          c.TranscriptSummary,
+				Text:             store.RedactOTP(c.TranscriptText),
+				Summary:          store.RedactOTP(c.TranscriptSummary),
 				DurationSec:      round2(c.DurationSec),
 				TranscriptStatus: c.TranscriptStatus,
 				Filename:         c.Filename,
@@ -414,10 +429,6 @@ func BuildCallVsTextDiff(ctx context.Context, st *store.Store, person store.Pers
 	if err != nil {
 		return CallVsTextDiffResult{}, err
 	}
-	msgs, err := st.ListMessages(ctx, person.ID, opts.AfterTS, opts.BeforeTS, 0, 0)
-	if err != nil {
-		return CallVsTextDiffResult{}, err
-	}
 
 	res := CallVsTextDiffResult{
 		Person:           person,
@@ -426,7 +437,7 @@ func BuildCallVsTextDiff(ctx context.Context, st *store.Store, person store.Pers
 		TotalCalls:       len(calls),
 		TranscribedCalls: stats.TranscribedCalls,
 		PendingCalls:     stats.PendingCalls,
-		TotalMessages:    len(msgs),
+		TotalMessages:    stats.TotalMessages,
 		PeakTextHour:     stats.PeakTextHour,
 		PeakCallHour:     stats.PeakCallHour,
 	}
@@ -471,6 +482,14 @@ func BuildCallVsTextDiff(ctx context.Context, st *store.Store, person store.Pers
 		if err != nil {
 			return CallVsTextDiffResult{}, err
 		}
+		for i := range callHits {
+			callHits[i].Snippet = store.RedactOTP(callHits[i].Snippet)
+			callHits[i].FullText = store.RedactOTP(callHits[i].FullText)
+		}
+		for i := range textHits {
+			textHits[i].Snippet = store.RedactOTP(textHits[i].Snippet)
+			textHits[i].FullText = store.RedactOTP(textHits[i].FullText)
+		}
 		res.TopicCallHits = callHits
 		res.TopicTextHits = textHits
 		for _, h := range callHits {
@@ -491,7 +510,34 @@ func BuildCallVsTextDiff(ctx context.Context, st *store.Store, person store.Pers
 		}
 	}
 
+	// Fetch only WhatsApp messages inside the bounding window around the selected calls.
+	var msgs []store.Message
 	winSec := int64(winHours) * 3600
+	if len(selected) > 0 {
+		minTS := selected[0].StartedAt
+		maxTS := selected[0].StartedAt
+		for _, c := range selected[1:] {
+			if c.StartedAt < minTS {
+				minTS = c.StartedAt
+			}
+			if c.StartedAt > maxTS {
+				maxTS = c.StartedAt
+			}
+		}
+		wAfter := minTS - winSec
+		if opts.AfterTS > 0 && opts.AfterTS > wAfter {
+			wAfter = opts.AfterTS
+		}
+		wBefore := maxTS + winSec
+		if opts.BeforeTS > 0 && opts.BeforeTS < wBefore {
+			wBefore = opts.BeforeTS
+		}
+		msgs, err = st.ListMessages(ctx, person.ID, wAfter, wBefore, 0, 0)
+		if err != nil {
+			return CallVsTextDiffResult{}, err
+		}
+	}
+
 	for _, c := range selected {
 		w := CallTextWindow{
 			CallID:           c.ID,
@@ -499,8 +545,8 @@ func BuildCallVsTextDiff(ctx context.Context, st *store.Store, person store.Pers
 			StartedAt:        time.Unix(c.StartedAt, 0).In(loc).Format("2006-01-02 15:04:05"),
 			DurationSec:      round2(c.DurationSec),
 			TranscriptStatus: c.TranscriptStatus,
-			TranscriptText:   c.TranscriptText,
-			Summary:          c.TranscriptSummary,
+			TranscriptText:   store.RedactOTP(c.TranscriptText),
+			Summary:          store.RedactOTP(c.TranscriptSummary),
 			AudioPath:        c.LocalPath,
 		}
 		for _, m := range msgs {
@@ -615,25 +661,22 @@ func CheckClaim(ctx context.Context, st *store.Store, person store.Person, opts 
 		combined = combined[:limit]
 	}
 
-	// Load messages once to attach ±2 message context around WhatsApp evidence hits.
-	msgs, _ := st.ListMessages(ctx, person.ID, 0, 0, 0, 0)
-	msgIdx := make(map[int64]int, len(msgs))
-	for i, m := range msgs {
-		msgIdx[m.ID] = i
-	}
-
+	// Attach +/-2 message context via indexed SQLite range scans (no full-table scan).
 	for _, h := range combined {
+		h.Snippet = store.RedactOTP(h.Snippet)
+		h.FullText = store.RedactOTP(h.FullText)
 		ev := ClaimEvidenceHit{
 			Hit:  h,
 			Time: time.Unix(h.Timestamp, 0).In(loc).Format("2006-01-02 15:04:05"),
 		}
 		if h.Channel == "whatsapp" {
-			if idx, ok := msgIdx[h.ItemID]; ok {
-				for b := maxInt(0, idx-2); b < idx; b++ {
-					ev.ContextBefore = append(ev.ContextBefore, msgToTimelineItem(msgs[b], person.DisplayName, loc))
+			beforeMsgs, afterMsgs, ctxErr := st.MessageContext(ctx, person.ID, h.ItemID, h.Timestamp, 2, 2)
+			if ctxErr == nil {
+				for _, bm := range beforeMsgs {
+					ev.ContextBefore = append(ev.ContextBefore, msgToTimelineItem(bm, person.DisplayName, loc))
 				}
-				for a := idx + 1; a <= minInt(len(msgs)-1, idx+2); a++ {
-					ev.ContextAfter = append(ev.ContextAfter, msgToTimelineItem(msgs[a], person.DisplayName, loc))
+				for _, am := range afterMsgs {
+					ev.ContextAfter = append(ev.ContextAfter, msgToTimelineItem(am, person.DisplayName, loc))
 				}
 			}
 			res.WhatsAppEvidence = append(res.WhatsAppEvidence, ev)
@@ -642,26 +685,26 @@ func CheckClaim(ctx context.Context, st *store.Store, person store.Person, opts 
 		}
 	}
 
-	// Coverage warnings: tell the agent/user about untranscribed calls or missing channels.
-	calls, _ := st.ListCalls(ctx, person.ID, opts.AfterTS, opts.BeforeTS, false)
-	for _, c := range calls {
-		if c.TranscriptStatus != "transcribed" {
-			res.PendingAudio = append(res.PendingAudio, PendingCallInfo{
-				CallID:      c.ID,
-				Filename:    c.Filename,
-				StartedAt:   time.Unix(c.StartedAt, 0).In(loc).Format("2006-01-02 15:04:05"),
-				DurationSec: round2(c.DurationSec),
-				AudioPath:   c.LocalPath,
-			})
-		}
+	// Coverage warnings via lightweight count & pending-metadata queries (no transcript blob loading).
+	msgCount, _ := st.CountMessages(ctx, person.ID)
+	callCount, _ := st.CountCalls(ctx, person.ID, opts.AfterTS, opts.BeforeTS)
+	pendingCalls, _ := st.ListPendingCallMeta(ctx, person.ID, opts.AfterTS, opts.BeforeTS)
+	for _, c := range pendingCalls {
+		res.PendingAudio = append(res.PendingAudio, PendingCallInfo{
+			CallID:      c.ID,
+			Filename:    c.Filename,
+			StartedAt:   time.Unix(c.StartedAt, 0).In(loc).Format("2006-01-02 15:04:05"),
+			DurationSec: round2(c.DurationSec),
+			AudioPath:   c.LocalPath,
+		})
 	}
-	if len(msgs) == 0 {
+	if msgCount == 0 {
 		res.CoverageWarnings = append(res.CoverageWarnings, "No WhatsApp messages are indexed for this person yet.")
 	}
-	if len(calls) == 0 {
+	if callCount == 0 {
 		res.CoverageWarnings = append(res.CoverageWarnings, "No Samsung call recordings are indexed for this person yet.")
 	} else if len(res.PendingAudio) > 0 {
-		res.CoverageWarnings = append(res.CoverageWarnings, fmt.Sprintf("%d of %d call recordings are still untranscribed; transcribe them via save_call_transcript or CLI before treating absence of call evidence as conclusive.", len(res.PendingAudio), len(calls)))
+		res.CoverageWarnings = append(res.CoverageWarnings, fmt.Sprintf("%d of %d call recordings are still untranscribed; transcribe them via save_call_transcript or CLI before treating absence of call evidence as conclusive.", len(res.PendingAudio), callCount))
 	}
 	if len(res.WhatsAppEvidence) == 0 && len(res.CallEvidence) == 0 {
 		res.CoverageWarnings = append(res.CoverageWarnings, "No direct FTS5 keyword matches found; try broader synonyms or inspect the chronological timeline directly.")
@@ -884,12 +927,12 @@ func msgToTimelineItem(m store.Message, personName string, loc *time.Location) T
 		Time:      time.Unix(m.Timestamp, 0).In(loc).Format("2006-01-02 15:04:05"),
 		Speaker:   speaker,
 		FromMe:    m.FromMe,
-		Text:      m.EffectiveText(),
+		Text:      store.RedactOTP(m.EffectiveText()),
 		MsgType:   m.MsgType,
 	}
 }
 
-// ParseTimeFilter parses flexible date/duration filters like "2026-11-01", RFC3339, "30d", "24h", "today".
+// ParseTimeFilter parses flexible start date/duration filters like "2026-11-01", RFC3339, "30d", "24h", "today".
 func ParseTimeFilter(raw string, now time.Time) (int64, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -914,6 +957,19 @@ func ParseTimeFilter(raw string, now time.Time) (int64, error) {
 		}
 	}
 	return 0, fmt.Errorf("invalid time filter %q (use YYYY-MM-DD, RFC3339, 7d, 24h, or today)", raw)
+}
+
+// ParseTimeFilterEnd parses end ("before") date filters so bare dates like "2026-11-15"
+// are inclusive through 23:59:59 of that local calendar day.
+func ParseTimeFilterEnd(raw string, now time.Time) (int64, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0, nil
+	}
+	if t, err := time.ParseInLocation("2006-01-02", s, now.Location()); err == nil {
+		return t.Add(24*time.Hour - time.Second).Unix(), nil
+	}
+	return ParseTimeFilter(s, now)
 }
 
 func parsePositiveInt(s string) (int, error) {
@@ -950,12 +1006,42 @@ func extractSalientKeywords(claim string, extra []string) []string {
 	return out
 }
 
+var (
+	hourKeys = [24]string{
+		"00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11",
+		"12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23",
+	}
+	weekdayKeys = [7]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
+)
+
 func countTerms(dst map[string]int, text string) {
-	for _, tok := range store.TokenizeQuery(text) {
-		if len([]rune(tok)) < 3 || stopwords[tok] {
-			continue
+	var buf [64]byte
+	n := 0
+	runes := 0
+	flush := func() {
+		if runes >= 3 {
+			tok := string(buf[:n])
+			if !stopwords[tok] {
+				dst[tok]++
+			}
 		}
-		dst[tok]++
+		n = 0
+		runes = 0
+	}
+	for _, r := range text {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			lr := unicode.ToLower(r)
+			if l := utf8.RuneLen(lr); l > 0 && n+l <= len(buf) {
+				utf8.EncodeRune(buf[n:], lr)
+				n += l
+				runes++
+			}
+		} else if runes > 0 {
+			flush()
+		}
+	}
+	if runes > 0 {
+		flush()
 	}
 }
 
