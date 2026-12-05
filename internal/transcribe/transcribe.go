@@ -135,6 +135,7 @@ func (g *Gemini) Transcribe(ctx context.Context, call store.Call) (Result, error
 	}
 
 	var audioPart map[string]any
+	var uploadedFileName string
 	if st.Size() <= geminiInlineMaxBytes {
 		raw, err := os.ReadFile(call.LocalPath)
 		if err != nil {
@@ -147,10 +148,12 @@ func (g *Gemini) Transcribe(ctx context.Context, call store.Call) (Result, error
 			},
 		}
 	} else {
-		fileURI, err := g.uploadResumable(ctx, client, call.LocalPath, mime, st.Size())
+		fileURI, fileName, err := g.uploadResumable(ctx, client, call.LocalPath, mime, st.Size())
 		if err != nil {
 			return Result{}, fmt.Errorf("gemini file upload: %w", err)
 		}
+		uploadedFileName = fileName
+		defer g.deleteUploadedFile(client, uploadedFileName)
 		audioPart = map[string]any{
 			"fileData": map[string]any{
 				"mimeType": mime,
@@ -188,25 +191,13 @@ func (g *Gemini) Transcribe(ctx context.Context, call store.Call) (Result, error
 		return Result{}, err
 	}
 
-	endpoint := fmt.Sprintf("%s/v1beta/models/%s:generateContent?key=%s", g.BaseURL, g.Model, g.APIKey)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
-	if err != nil {
-		return Result{}, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := client.Do(req)
+	endpoint := fmt.Sprintf("%s/v1beta/models/%s:generateContent", g.BaseURL, g.Model)
+	respBytes, statusCode, err := g.doJSONWithRetry(ctx, client, endpoint, payload, 2)
 	if err != nil {
 		return Result{}, fmt.Errorf("gemini request: %w", err)
 	}
-	defer resp.Body.Close()
-
-	respBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return Result{}, err
-	}
-	if resp.StatusCode >= 400 {
-		return Result{}, fmt.Errorf("gemini API HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(respBytes)))
+	if statusCode >= 400 {
+		return Result{}, fmt.Errorf("gemini API HTTP %d: %s", statusCode, strings.TrimSpace(string(respBytes)))
 	}
 
 	var apiResp struct {
@@ -254,14 +245,56 @@ func (g *Gemini) Transcribe(ctx context.Context, call store.Call) (Result, error
 	}, nil
 }
 
-func (g *Gemini) uploadResumable(ctx context.Context, client *http.Client, filePath, mime string, size int64) (string, error) {
-	initURL := fmt.Sprintf("%s/upload/v1beta/files?key=%s", g.BaseURL, g.APIKey)
+func (g *Gemini) doJSONWithRetry(ctx context.Context, client *http.Client, endpoint string, payload []byte, maxRetries int) ([]byte, int, error) {
+	var lastBody []byte
+	var lastStatus int
+	backoff := 250 * time.Millisecond
+	for attempt := 0; attempt <= maxRetries; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+		if err != nil {
+			return nil, 0, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("x-goog-api-key", g.APIKey)
+
+		resp, err := client.Do(req)
+		if err != nil {
+			if attempt == maxRetries || ctx.Err() != nil {
+				return nil, 0, err
+			}
+		} else {
+			body, readErr := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if readErr != nil {
+				return nil, resp.StatusCode, readErr
+			}
+			lastBody, lastStatus = body, resp.StatusCode
+			if resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests {
+				return body, resp.StatusCode, nil
+			}
+			if attempt == maxRetries {
+				return body, resp.StatusCode, nil
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return lastBody, lastStatus, ctx.Err()
+		case <-time.After(backoff):
+			backoff *= 2
+		}
+	}
+	return lastBody, lastStatus, nil
+}
+
+func (g *Gemini) uploadResumable(ctx context.Context, client *http.Client, filePath, mime string, size int64) (uri string, name string, err error) {
+	initURL := fmt.Sprintf("%s/upload/v1beta/files", g.BaseURL)
 	meta, _ := json.Marshal(map[string]any{"file": map[string]any{"display_name": filepath.Base(filePath)}})
 
 	initReq, err := http.NewRequestWithContext(ctx, http.MethodPost, initURL, bytes.NewReader(meta))
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
+	initReq.Header.Set("x-goog-api-key", g.APIKey)
 	initReq.Header.Set("X-Goog-Upload-Protocol", "resumable")
 	initReq.Header.Set("X-Goog-Upload-Command", "start")
 	initReq.Header.Set("X-Goog-Upload-Header-Content-Length", fmt.Sprintf("%d", size))
@@ -270,49 +303,71 @@ func (g *Gemini) uploadResumable(ctx context.Context, client *http.Client, fileP
 
 	initResp, err := client.Do(initReq)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	_ = initResp.Body.Close()
 	if initResp.StatusCode >= 400 {
-		return "", fmt.Errorf("upload start HTTP %d", initResp.StatusCode)
+		return "", "", fmt.Errorf("upload start HTTP %d", initResp.StatusCode)
 	}
 	uploadURL := initResp.Header.Get("X-Goog-Upload-URL")
 	if uploadURL == "" {
-		return "", fmt.Errorf("missing X-Goog-Upload-URL header")
+		return "", "", fmt.Errorf("missing X-Goog-Upload-URL header")
 	}
 
 	f, err := os.Open(filePath)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer f.Close()
 
 	upReq, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, f)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	upReq.ContentLength = size
+	upReq.Header.Set("x-goog-api-key", g.APIKey)
 	upReq.Header.Set("X-Goog-Upload-Offset", "0")
 	upReq.Header.Set("X-Goog-Upload-Command", "upload, finalize")
 
 	upResp, err := client.Do(upReq)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer upResp.Body.Close()
 	body, _ := io.ReadAll(upResp.Body)
 	if upResp.StatusCode >= 400 {
-		return "", fmt.Errorf("upload finalize HTTP %d: %s", upResp.StatusCode, strings.TrimSpace(string(body)))
+		return "", "", fmt.Errorf("upload finalize HTTP %d: %s", upResp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	var res struct {
 		File struct {
-			URI string `json:"uri"`
+			Name string `json:"name"`
+			URI  string `json:"uri"`
 		} `json:"file"`
 	}
 	if err := json.Unmarshal(body, &res); err != nil || res.File.URI == "" {
-		return "", fmt.Errorf("parse uploaded file URI failed: %s", string(body))
+		return "", "", fmt.Errorf("parse uploaded file URI failed: %s", string(body))
 	}
-	return res.File.URI, nil
+	return res.File.URI, res.File.Name, nil
+}
+
+// deleteUploadedFile removes the temporary remote audio file immediately after transcription so
+// private recordings do not linger on the Gemini Files API.
+func (g *Gemini) deleteUploadedFile(client *http.Client, fileName string) {
+	fileName = strings.TrimLeft(strings.TrimSpace(fileName), "/")
+	if fileName == "" {
+		return
+	}
+	dCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	delURL := fmt.Sprintf("%s/v1beta/%s", g.BaseURL, fileName)
+	req, err := http.NewRequestWithContext(dCtx, http.MethodDelete, delURL, nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("x-goog-api-key", g.APIKey)
+	if resp, err := client.Do(req); err == nil {
+		_ = resp.Body.Close()
+	}
 }
 
 // --- 3. Local Whisper / whisper.cpp backend (100% offline) ---
