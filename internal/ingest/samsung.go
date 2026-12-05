@@ -218,6 +218,7 @@ func SyncSamsungCallsADB(ctx context.Context, st *store.Store, person store.Pers
 
 	res := CallSyncResult{PersonSlug: person.Slug, Source: "samsung_adb"}
 	foundAnyDir := false
+	seenFiles := make(map[string]bool)
 
 	for _, devDir := range dirs {
 		devDir = strings.TrimRight(devDir, "/")
@@ -235,6 +236,10 @@ func SyncSamsungCallsADB(ctx context.Context, st *store.Store, person store.Pers
 			if !valid {
 				continue
 			}
+			if seenFiles[parsed.Filename] {
+				continue
+			}
+			seenFiles[parsed.Filename] = true
 			res.ScannedFiles++
 			if !MatchesPerson(person, parsed.ContactLabel) {
 				res.SkippedOther++
@@ -433,6 +438,9 @@ func adbListDir(ctx context.Context, adbBin, serial, devDir string) ([]string, b
 	out, err := cmd.Output()
 	if err != nil {
 		errTxt := strings.TrimSpace(stderr.String())
+		if strings.Contains(errTxt, "more than one device") {
+			return nil, false, fmt.Errorf("multiple ADB devices connected; specify one with --serial <id> (run `adb devices` to list)")
+		}
 		if strings.Contains(errTxt, "no devices") || strings.Contains(errTxt, "unauthorized") || strings.Contains(errTxt, "offline") {
 			return nil, false, fmt.Errorf("adb device unavailable: %s", errTxt)
 		}
