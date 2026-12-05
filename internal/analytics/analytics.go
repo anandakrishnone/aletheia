@@ -61,11 +61,7 @@ func ComputePersonStats(ctx context.Context, st *store.Store, person store.Perso
 	if loc == nil {
 		loc = time.Local
 	}
-	msgs, err := st.ListMessages(ctx, person.ID, afterTS, beforeTS, 0, 0)
-	if err != nil {
-		return PersonStats{}, err
-	}
-	calls, err := st.ListCalls(ctx, person.ID, afterTS, beforeTS, false)
+	msgs, calls, err := st.ListStatsInputs(ctx, person.ID, afterTS, beforeTS)
 	if err != nil {
 		return PersonStats{}, err
 	}
@@ -114,7 +110,7 @@ func ComputePersonStats(ctx context.Context, st *store.Store, person store.Perso
 		t := time.Unix(m.Timestamp, 0).In(loc)
 		trackTS(m.Timestamp, t)
 		ps.TotalMessages++
-		text := m.EffectiveText()
+		text := statsRowText(m)
 		runeLen := utf8.RuneCountInString(text)
 		if m.FromMe {
 			ps.MessagesFromMe++
@@ -259,7 +255,8 @@ type TimelineResult struct {
 	Items        []TimelineItem `json:"items"`
 }
 
-// BuildTimeline interleaves WhatsApp messages and Samsung calls chronologically.
+// BuildTimeline interleaves WhatsApp messages and Samsung calls chronologically in O(limit+offset)
+// by querying bounded slices from SQLite and formatting/redacting only the final returned window.
 func BuildTimeline(ctx context.Context, st *store.Store, person store.Person, opts TimelineOptions) (TimelineResult, error) {
 	loc := opts.Location
 	if loc == nil {
@@ -269,14 +266,81 @@ func BuildTimeline(ctx context.Context, st *store.Store, person store.Person, op
 	if ch == "" {
 		ch = "all"
 	}
+	offset := opts.Offset
+	if offset < 0 {
+		offset = 0
+	}
+	limit := opts.Limit
+	if limit <= 0 {
+		limit = 80
+	}
+	need := offset + limit
 
-	var items []TimelineItem
+	total := 0
+	type rawEvent struct {
+		channel string
+		ts      int64
+		id      int64
+		msg     store.Message
+		call    store.Call
+	}
+	var merged []rawEvent
+
 	if ch == "all" || ch == "whatsapp" {
-		msgs, err := st.ListMessages(ctx, person.ID, opts.AfterTS, opts.BeforeTS, 0, 0)
+		mc, err := st.CountMessagesWindow(ctx, person.ID, opts.AfterTS, opts.BeforeTS)
+		if err != nil {
+			return TimelineResult{}, err
+		}
+		total += mc
+		msgs, err := st.ListMessagesOrdered(ctx, person.ID, opts.AfterTS, opts.BeforeTS, need, opts.NewestFirst)
 		if err != nil {
 			return TimelineResult{}, err
 		}
 		for _, m := range msgs {
+			merged = append(merged, rawEvent{channel: "whatsapp", ts: m.Timestamp, id: m.ID, msg: m})
+		}
+	}
+	if ch == "all" || ch == "call" {
+		cc, err := st.CountCalls(ctx, person.ID, opts.AfterTS, opts.BeforeTS)
+		if err != nil {
+			return TimelineResult{}, err
+		}
+		total += cc
+		calls, err := st.ListCallsOrdered(ctx, person.ID, opts.AfterTS, opts.BeforeTS, need, opts.NewestFirst)
+		if err != nil {
+			return TimelineResult{}, err
+		}
+		for _, c := range calls {
+			merged = append(merged, rawEvent{channel: "call", ts: c.StartedAt, id: c.ID, call: c})
+		}
+	}
+
+	sort.SliceStable(merged, func(i, j int) bool {
+		if opts.NewestFirst {
+			if merged[i].ts != merged[j].ts {
+				return merged[i].ts > merged[j].ts
+			}
+			return merged[i].id > merged[j].id
+		}
+		if merged[i].ts != merged[j].ts {
+			return merged[i].ts < merged[j].ts
+		}
+		return merged[i].id < merged[j].id
+	})
+
+	if offset >= len(merged) {
+		return TimelineResult{Person: person, TotalMatched: total}, nil
+	}
+	end := offset + limit
+	if end > len(merged) {
+		end = len(merged)
+	}
+	window := merged[offset:end]
+
+	items := make([]TimelineItem, 0, len(window))
+	for _, ev := range window {
+		if ev.channel == "whatsapp" {
+			m := ev.msg
 			speaker := m.SenderName
 			if m.FromMe {
 				speaker = "Me"
@@ -293,14 +357,8 @@ func BuildTimeline(ctx context.Context, st *store.Store, person store.Person, op
 				Text:      store.RedactOTP(m.EffectiveText()),
 				MsgType:   m.MsgType,
 			})
-		}
-	}
-	if ch == "all" || ch == "call" {
-		calls, err := st.ListCalls(ctx, person.ID, opts.AfterTS, opts.BeforeTS, false)
-		if err != nil {
-			return TimelineResult{}, err
-		}
-		for _, c := range calls {
+		} else {
+			c := ev.call
 			items = append(items, TimelineItem{
 				Channel:          "call",
 				ItemID:           c.ID,
@@ -317,42 +375,37 @@ func BuildTimeline(ctx context.Context, st *store.Store, person store.Person, op
 		}
 	}
 
-	sort.SliceStable(items, func(i, j int) bool {
-		if opts.NewestFirst {
-			if items[i].Timestamp != items[j].Timestamp {
-				return items[i].Timestamp > items[j].Timestamp
-			}
-			return items[i].ItemID > items[j].ItemID
-		}
-		if items[i].Timestamp != items[j].Timestamp {
-			return items[i].Timestamp < items[j].Timestamp
-		}
-		return items[i].ItemID < items[j].ItemID
-	})
-
-	total := len(items)
-	offset := opts.Offset
-	if offset < 0 {
-		offset = 0
-	}
-	if offset >= len(items) {
-		items = nil
-	} else {
-		items = items[offset:]
-		limit := opts.Limit
-		if limit <= 0 {
-			limit = 80
-		}
-		if limit < len(items) {
-			items = items[:limit]
-		}
-	}
-
 	return TimelineResult{
 		Person:       person,
 		TotalMatched: total,
 		Items:        items,
 	}, nil
+}
+
+func statsRowText(r store.MsgStatsRow) string {
+	b := strings.TrimSpace(r.Body)
+	c := strings.TrimSpace(r.MediaCaption)
+	tr := strings.TrimSpace(r.Transcript)
+	if c == "" && tr == "" {
+		if b != "" {
+			return b
+		}
+		if r.MsgType != "" && r.MsgType != "text" {
+			return r.MsgType
+		}
+		return ""
+	}
+	var parts []string
+	if b != "" {
+		parts = append(parts, b)
+	}
+	if c != "" && c != b {
+		parts = append(parts, c)
+	}
+	if tr != "" {
+		parts = append(parts, tr)
+	}
+	return strings.Join(parts, " ")
 }
 
 // CallTextWindow pairs a Samsung call recording with surrounding WhatsApp messages
