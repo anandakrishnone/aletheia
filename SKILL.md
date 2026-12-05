@@ -28,6 +28,8 @@ Use this skill when the user wants to install `aletheia`, wire it into their loc
    aletheia person add "Contact Name" --wa-chat "Contact Name" --call-match "Contact Name" --role "Role"
    aletheia sync whatsapp --person "Contact Name"
    aletheia sync calls --person "Contact Name" --via adb
+   aletheia stats --person "Contact Name"
+   aletheia search --person "Contact Name" "keyword"
    ```
 
 ## Tool Playbook
