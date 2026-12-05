@@ -57,7 +57,13 @@ func TestCLIEndToEndWorkflow(t *testing.T) {
 		t.Fatalf("expected non-empty report at %s: err=%v", outReport, err)
 	}
 
-	// 6. Status, list, & connect dry run.
+	// 6. Stats, search, status, list, & connect dry run.
+	if err := run(ctx, []string{"stats", "--dir", dataDir, "--person", "rahul-sharma"}); err != nil {
+		t.Fatalf("stats: %v", err)
+	}
+	if err := run(ctx, []string{"search", "--dir", dataDir, "--person", "rahul-sharma", "invoice"}); err != nil {
+		t.Fatalf("search: %v", err)
+	}
 	if err := run(ctx, []string{"connect", "--agent", "cursor", "--no-write", "--json"}); err != nil {
 		t.Fatalf("connect dry run: %v", err)
 	}
