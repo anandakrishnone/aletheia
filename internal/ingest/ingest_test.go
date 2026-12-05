@@ -5,6 +5,8 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -207,5 +209,261 @@ func TestParseWhatsAppDottedAMPMAndIOSAttachments(t *testing.T) {
 	}
 	if msgs[1].MsgType != "audio" || msgs[1].MediaFilename != "00000012-AUDIO-2026-11-14.opus" || !msgs[1].FromMe {
 		t.Fatalf("unexpected msg1: %+v", msgs[1])
+	}
+}
+
+func TestSamsungCopyLocalSelfCopyGuardAndDedup(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	person, err := st.UpsertPerson(ctx, store.Person{
+		DisplayName:       "Rahul Sharma",
+		CallMatchPatterns: []string{"Rahul Sharma"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+	fname := "Call recording Rahul Sharma_261110_143522.m4a"
+	payload := []byte("non-empty-samsung-m4a-audio-payload")
+	srcPath := filepath.Join(dir, fname)
+	if err := os.WriteFile(srcPath, payload, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Copy into a distinct AudioDir first.
+	audioDir := filepath.Join(t.TempDir(), "audio")
+	res1, err := SyncSamsungCallsFolder(ctx, st, person, dir, SamsungSyncOptions{
+		AudioDir:      audioDir,
+		CopyLocal:     true,
+		FFProbeBinary: "nonexistent-ffprobe-binary",
+		Location:      time.UTC,
+	})
+	if err != nil || res1.ImportedNew != 1 {
+		t.Fatalf("first folder copy sync failed: %+v err=%v", res1, err)
+	}
+	copiedPath := filepath.Join(audioDir, fname)
+	gotBytes, err := os.ReadFile(copiedPath)
+	if err != nil || string(gotBytes) != string(payload) {
+		t.Fatalf("copied audio mismatch: %q err=%v", string(gotBytes), err)
+	}
+
+	// Self-copy safety: folder == AudioDir must NOT truncate the existing audio file!
+	res2, err := SyncSamsungCallsFolder(ctx, st, person, audioDir, SamsungSyncOptions{
+		AudioDir:      audioDir,
+		CopyLocal:     true,
+		FFProbeBinary: "nonexistent-ffprobe-binary",
+		Location:      time.UTC,
+	})
+	if err != nil || res2.AlreadyIndexed != 1 || res2.ImportedNew != 0 {
+		t.Fatalf("self-copy sync unexpected: %+v err=%v", res2, err)
+	}
+	afterBytes, err := os.ReadFile(copiedPath)
+	if err != nil || string(afterBytes) != string(payload) {
+		t.Fatalf("self-copy corrupted or truncated audio file: %q err=%v", string(afterBytes), err)
+	}
+}
+
+func TestSyncSamsungCallsADBWithFakeADBAndFFProbe(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell script test helper")
+	}
+	ctx := context.Background()
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	person, err := st.UpsertPerson(ctx, store.Person{
+		DisplayName:       "Rahul Sharma",
+		CallMatchPatterns: []string{"Rahul Sharma", "Rahul"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	binDir := t.TempDir()
+	pullLog := filepath.Join(binDir, "pulls.log")
+
+	fakeADB := filepath.Join(binDir, "adb")
+	adbScript := `#!/bin/sh
+if [ "$1" = "-s" ]; then
+  shift 2
+fi
+if [ "$1" = "shell" ]; then
+  case "$2" in
+    *"/sdcard/Recordings/Call"*)
+      printf "Call recording Rahul Sharma_261110_103000.m4a\r\nCall recording Unselected Person_261110_110000.m4a\r\nVoice 001.m4a\r\n"
+      exit 0
+      ;;
+    *"/sdcard/Call"*)
+      echo "__ALETHEIA_MISSING_DIR__"
+      exit 0
+      ;;
+    *"/sdcard/Multi"*)
+      echo "error: more than one device/emulator" >&2
+      exit 1
+      ;;
+  esac
+fi
+if [ "$1" = "pull" ]; then
+  echo "$2 -> $3" >> "` + pullLog + `"
+  printf "fake-adb-m4a-bytes" > "$3"
+  exit 0
+fi
+exit 1
+`
+	if err := os.WriteFile(fakeADB, []byte(adbScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	fakeFFProbe := filepath.Join(binDir, "ffprobe")
+	ffprobeScript := `#!/bin/sh
+echo '{"format":{"duration":"123.5"},"streams":[{"codec_type":"audio","codec_name":"aac","duration":"123.5"}]}'
+`
+	if err := os.WriteFile(fakeFFProbe, []byte(ffprobeScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	audioDir := filepath.Join(t.TempDir(), "audio")
+
+	// Dry-run matches without pulling or writing DB.
+	dryRes, err := SyncSamsungCallsADB(ctx, st, person, SamsungSyncOptions{
+		ADBBinary:  fakeADB,
+		ADBSerial:  "R58M1234",
+		DryRun:     true,
+		Location:   time.UTC,
+	})
+	if err != nil || dryRes.ScannedFiles != 2 || dryRes.MatchedFiles != 1 || dryRes.SkippedOther != 1 || dryRes.ImportedNew != 0 {
+		t.Fatalf("ADB dry-run unexpected: %+v err=%v", dryRes, err)
+	}
+
+	// Real selective pull pulls ONLY Rahul and runs ffprobe.
+	res, err := SyncSamsungCallsADB(ctx, st, person, SamsungSyncOptions{
+		ADBBinary:     fakeADB,
+		ADBSerial:     "R58M1234",
+		FFProbeBinary: fakeFFProbe,
+		AudioDir:      audioDir,
+		Location:      time.UTC,
+	})
+	if err != nil || res.ImportedNew != 1 || res.SkippedOther != 1 {
+		t.Fatalf("ADB pull unexpected: %+v err=%v", res, err)
+	}
+	calls, err := st.ListCalls(ctx, person.ID, 0, 0, false)
+	if err != nil || len(calls) != 1 || calls[0].DurationSec != 123.5 || calls[0].Codec != "aac" {
+		t.Fatalf("probed call unexpected: %+v err=%v", calls, err)
+	}
+
+	// Second run skips re-pulling already-indexed local file.
+	res2, err := SyncSamsungCallsADB(ctx, st, person, SamsungSyncOptions{
+		ADBBinary:     fakeADB,
+		ADBSerial:     "R58M1234",
+		FFProbeBinary: fakeFFProbe,
+		AudioDir:      audioDir,
+		Location:      time.UTC,
+	})
+	if err != nil || res2.AlreadyIndexed != 1 || res2.ImportedNew != 0 {
+		t.Fatalf("ADB second run unexpected: %+v err=%v", res2, err)
+	}
+	logData, _ := os.ReadFile(pullLog)
+	if got := strings.Count(string(logData), "->"); got != 1 {
+		t.Fatalf("expected exactly 1 ADB pull across 2 runs, got %d:\n%s", got, string(logData))
+	}
+
+	// Multi-device error messaging check.
+	if _, err := SyncSamsungCallsADB(ctx, st, person, SamsungSyncOptions{
+		ADBBinary:  fakeADB,
+		DeviceDirs: []string{"/sdcard/Multi"},
+		DryRun:     true,
+	}); err == nil || !strings.Contains(err.Error(), "--serial") {
+		t.Fatalf("expected --serial guidance error, got %v", err)
+	}
+}
+
+func TestSyncWhatsAppViaWAConnectAndFileFormats(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell script test helper")
+	}
+	ctx := context.Background()
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	person, err := st.UpsertPerson(ctx, store.Person{
+		DisplayName: "Ananya",
+		WAChat:      "Ananya",
+		SelfNames:   []string{"Anand"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	binDir := t.TempDir()
+	fakeWac := filepath.Join(binDir, "waconnect")
+	wacScript := `#!/bin/sh
+OUT=""
+while [ $# -gt 0 ]; do
+  if [ "$1" = "-out" ]; then OUT="$2"; shift 2; continue; fi
+  if [ "$1" = "FAIL_CHAT" ]; then echo "chat not found" >&2; exit 1; fi
+  shift
+done
+printf '{"id":"W1","sender_name":"","from_me":false,"timestamp":1762770000,"body":"Hello from JSONL"}\n{"id":"","sender_name":"Me","from_me":true,"timestamp":1762770060,"body":"Reply"}\n' > "$OUT"
+`
+	if err := os.WriteFile(fakeWac, []byte(wacScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := SyncWhatsAppViaWAConnect(ctx, st, person, WAConnectOptions{
+		Binary:  fakeWac,
+		DataDir: "/tmp/wac-data",
+		After:   "2026-11-01",
+		Before:  "2026-12-01",
+	})
+	if err != nil || res.ParsedCount != 2 || res.IndexedCount != 2 {
+		t.Fatalf("SyncWhatsAppViaWAConnect unexpected: %+v err=%v", res, err)
+	}
+	msgs, err := st.ListMessages(ctx, person.ID, 0, 0, 0, 0)
+	if err != nil || len(msgs) != 2 || msgs[0].SenderName != "Ananya" {
+		t.Fatalf("expected blank sender fallback to DisplayName, got %+v err=%v", msgs, err)
+	}
+	if _, err := SyncWhatsAppViaWAConnect(ctx, st, person, WAConnectOptions{Binary: fakeWac, ChatOverride: "FAIL_CHAT"}); err == nil {
+		t.Fatalf("expected error on waconnect failure")
+	}
+
+	// Test .jsonl, .txt (US MM/DD/YY format), unsupported extension, and zip without .txt.
+	tmp := t.TempDir()
+	jsonlPath := filepath.Join(tmp, "chat.jsonl")
+	_ = os.WriteFile(jsonlPath, []byte(`{"id":"JL1","sender_name":"Ananya","from_me":false,"timestamp":1762770200,"body":"From jsonl"}`+"\n"), 0o600)
+	if r, err := ImportWhatsAppFile(ctx, st, person, jsonlPath, time.UTC); err != nil || r.IndexedCount != 1 {
+		t.Fatalf("import .jsonl: %+v err=%v", r, err)
+	}
+
+	txtPath := filepath.Join(tmp, "us_chat.txt")
+	_ = os.WriteFile(txtPath, []byte("11/25/26, 2:30 PM - Ananya: US date format check\n"), 0o600)
+	if r, err := ImportWhatsAppFile(ctx, st, person, txtPath, time.UTC); err != nil || r.IndexedCount != 1 {
+		t.Fatalf("import .txt: %+v err=%v", r, err)
+	}
+
+	if _, err := ImportWhatsAppFile(ctx, st, person, filepath.Join(tmp, "chat.csv"), time.UTC); err == nil {
+		t.Fatalf("expected unsupported extension error")
+	}
+
+	emptyZip := filepath.Join(tmp, "notxt.zip")
+	zf, _ := os.Create(emptyZip)
+	zw := zip.NewWriter(zf)
+	w, _ := zw.Create("photo.jpg")
+	_, _ = w.Write([]byte("jpg"))
+	_ = zw.Close()
+	_ = zf.Close()
+	if _, err := ImportWhatsAppFile(ctx, st, person, emptyZip, time.UTC); err == nil {
+		t.Fatalf("expected error when zip has no .txt")
 	}
 }
