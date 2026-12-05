@@ -104,3 +104,21 @@ func TestOptInPrivacyAndFTS5UnifiedSearch(t *testing.T) {
 		t.Fatalf("expected 0 hits after RemovePerson, got %+v (err=%v)", hits, err)
 	}
 }
+
+func TestRedactOTP(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"Your WhatsApp verification code is 482910. Do not share.", "Your WhatsApp verification code is [REDACTED_OTP]. Do not share."},
+		{"482-910 is your login code", "[REDACTED_OTP] is your login code"},
+		{"Bank OTP: 912345 valid for 5 mins", "Bank OTP: [REDACTED_OTP] valid for 5 mins"},
+		// Non-OTP numbers (invoices, phone numbers, dates) MUST stay intact.
+		{"Transferred Rs 45000 for invoice 202611 on 14/11/2026", "Transferred Rs 45000 for invoice 202611 on 14/11/2026"},
+	}
+	for _, tc := range cases {
+		if got := RedactOTP(tc.in); got != tc.want {
+			t.Errorf("RedactOTP(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
