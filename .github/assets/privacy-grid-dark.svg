@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 266" width="920" height="266" fill="none" role="img" aria-label="aletheia privacy and safety guarantees, Space Black">
+  <defs>
+    <linearGradient id="pgD-card" x1="0%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#181B22"/><stop offset="100%" stop-color="#111319"/></linearGradient>
+  </defs>
+  <rect x="1" y="1" width="298" height="126" rx="20" fill="url(#pgD-card)" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1"/>
+  <line x1="23" y1="2" x2="277" y2="2" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+  <rect x="19" y="17" width="34" height="34" rx="10" fill="#0B0D12" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+  <g transform="translate(27, 25) scale(0.75)"><circle cx="9.5" cy="8.5" r="3.5" fill="#F2F4F8"/><path fill="#F2F4F8" opacity=".5" d="M3 19.2c0-2.9 2.9-5.2 6.5-5.2s6.5 2.3 6.5 5.2c0 .44-.36.8-.8.8H3.8a.8.8 0 0 1-.8-.8Z"/><circle cx="16.8" cy="9.5" r="2.6" fill="#F2F4F8" opacity=".5"/><path fill="#F2F4F8" d="M16.5 14.3c2.4.2 4.5 1.8 4.5 4.2 0 .38-.32.7-.7.7h-3.1c.15-.6.2-1.25.05-1.95-.2-.95-.55-1.95-.75-2.95Z"/></g>
+  <text x="65" y="39" fill="#F7F8FA" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="14.5" font-weight="600" letter-spacing="-0.015em">Strict opt-in gate</text>
+  <text x="19" y="81" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Only contacts added via CLI are</text>
+  <text x="19" y="100" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">ever indexed. Never bulk-scans.</text>
+  <rect x="311" y="1" width="298" height="126" rx="20" fill="url(#pgD-card)" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1"/>
+  <line x1="333" y1="2" x2="587" y2="2" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+  <rect x="329" y="17" width="34" height="34" rx="10" fill="#0B0D12" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+  <g transform="translate(337, 25) scale(0.75)"><path fill="#F2F4F8" opacity=".5" d="M6.4 3.4c.7-.5 1.7-.4 2.3.3l2 2.4c.5.6.5 1.5 0 2.1l-1.2 1.4a11.3 11.3 0 0 0 4.9 4.9l1.4-1.2c.6-.5 1.5-.5 2.1 0l2.4 2c.7.6.8 1.6.3 2.3l-1.2 1.6c-.7.9-1.9 1.3-3 1C9.5 18.6 5.4 14.5 3.8 7.6c-.3-1.1.1-2.3 1-3l1.6-1.2Z"/><path fill="#F2F4F8" d="M15 4.2a.9.9 0 0 1 .9-.9A5.8 5.8 0 0 1 21.7 9.1a.9.9 0 1 1-1.8 0 4 4 0 0 0-4-4 .9.9 0 0 1-.9-.9Z"/><circle cx="15.8" cy="8.8" r="1.4" fill="#F2F4F8"/></g>
+  <text x="375" y="39" fill="#F7F8FA" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="14.5" font-weight="600" letter-spacing="-0.015em">Selective ADB pull</text>
+  <text x="329" y="81" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Matches Samsung filenames first.</text>
+  <text x="329" y="100" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Unselected calls stay on phone.</text>
+  <rect x="621" y="1" width="298" height="126" rx="20" fill="url(#pgD-card)" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1"/>
+  <line x1="643" y1="2" x2="897" y2="2" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+  <rect x="639" y="17" width="34" height="34" rx="10" fill="#0B0D12" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+  <g transform="translate(647, 25) scale(0.75)"><path fill="#F2F4F8" opacity=".5" d="M2.5 7.5A3.5 3.5 0 0 1 6 4h3.2c1 0 1.9.45 2.5 1.2l.8 1c.3.35.75.55 1.2.55H18A3.5 3.5 0 0 1 21.5 10.25V17A3.5 3.5 0 0 1 18 20.5H6A3.5 3.5 0 0 1 2.5 17V7.5Z"/><circle cx="12" cy="13.5" r="2.6" fill="#F2F4F8"/></g>
+  <text x="685" y="39" fill="#F7F8FA" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="14.5" font-weight="600" letter-spacing="-0.015em">Local only</text>
+  <text x="639" y="81" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Index and audio live in ~/.aletheia</text>
+  <text x="639" y="100" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">(0600/0700). Zero cloud relays.</text>
+  <rect x="1" y="139" width="298" height="126" rx="20" fill="url(#pgD-card)" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1"/>
+  <line x1="23" y1="140" x2="277" y2="140" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+  <rect x="19" y="155" width="34" height="34" rx="10" fill="#0B0D12" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+  <g transform="translate(27, 163) scale(0.75)"><rect x="2.5" y="4" width="19" height="16" rx="3.5" fill="#F2F4F8" opacity=".5"/><path fill="#F2F4F8" d="M7.2 9.2a.9.9 0 0 1 1.28 0l2.4 2.4a.9.9 0 0 1 0 1.28l-2.4 2.4a.9.9 0 1 1-1.28-1.28L8.96 12.2 7.2 10.48a.9.9 0 0 1 0-1.28Z"/><rect x="12.5" y="14" width="4.8" height="1.7" rx=".85" fill="#F2F4F8"/></g>
+  <text x="65" y="177" fill="#F7F8FA" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="14.5" font-weight="600" letter-spacing="-0.015em">CLI-only enrollment</text>
+  <text x="19" y="219" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">MCP tools read opted-in contacts</text>
+  <text x="19" y="238" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">only. Adding new ones is CLI-only.</text>
+  <rect x="311" y="139" width="298" height="126" rx="20" fill="url(#pgD-card)" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1"/>
+  <line x1="333" y1="140" x2="587" y2="140" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+  <rect x="329" y="155" width="34" height="34" rx="10" fill="#0B0D12" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+  <g transform="translate(337, 163) scale(0.75)"><rect x="2.5" y="4" width="19" height="16" rx="3.5" fill="#F2F4F8" opacity=".5"/><path fill="#F2F4F8" d="M8.8 9.2a.9.9 0 0 1 0 1.28L7.08 12.2l1.72 1.72a.9.9 0 1 1-1.28 1.28l-2.36-2.36a.9.9 0 0 1 0-1.28l2.36-2.36a.9.9 0 0 1 1.28 0ZM15.2 9.2a.9.9 0 0 1 1.28 0l2.36 2.36a.9.9 0 0 1 0 1.28l-2.36 2.36a.9.9 0 1 1-1.28-1.28l1.72-1.72-1.72-1.72a.9.9 0 0 1 0-1.28Z"/><rect x="11.2" y="8.3" width="1.6" height="7.6" rx=".8" transform="rotate(14 12 12.1)" fill="#F2F4F8"/></g>
+  <text x="375" y="177" fill="#F7F8FA" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="14.5" font-weight="600" letter-spacing="-0.015em">Prompt isolation</text>
+  <text x="329" y="219" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Raw chats and transcripts sit in</text>
+  <text x="329" y="238" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">&lt;untrusted_evidence&gt; data tags.</text>
+  <rect x="621" y="139" width="298" height="126" rx="20" fill="url(#pgD-card)" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1"/>
+  <line x1="643" y1="140" x2="897" y2="140" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+  <rect x="639" y="155" width="34" height="34" rx="10" fill="#0B0D12" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+  <g transform="translate(647, 163) scale(0.75)"><rect x="11.1" y="4" width="1.8" height="15.5" rx=".9" fill="#F2F4F8"/><rect x="5" y="6.2" width="14" height="1.8" rx=".9" fill="#F2F4F8"/><path fill="#F2F4F8" opacity=".5" d="M6.8 8 4 14.5h5.6L6.8 8ZM17.2 8l-2.8 6.5H20L17.2 8Z"/><rect x="7.5" y="18.6" width="9" height="1.9" rx=".95" fill="#F2F4F8" opacity=".5"/></g>
+  <text x="685" y="177" fill="#F7F8FA" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="14.5" font-weight="600" letter-spacing="-0.015em">Non-diagnostic prompts</text>
+  <text x="639" y="219" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Every prompt demands timestamps,</text>
+  <text x="639" y="238" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">quotes, and zero clinical labels.</text>
+</svg>
