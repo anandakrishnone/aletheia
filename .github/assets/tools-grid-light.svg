@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 402" width="920" height="402" fill="none" role="img" aria-label="9 aletheia MCP tools, Daylight">
+  <rect x="1" y="1" width="298" height="126" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
+  <rect x="19" y="17" width="34" height="34" rx="10" fill="#FFFFFF" stroke="#E2E6EE" stroke-opacity="1" stroke-width="1"/>
+  <g transform="translate(27, 25) scale(0.75)"><circle cx="9.5" cy="8.5" r="3.5" fill="#14161A"/><path fill="#14161A" opacity=".5" d="M3 19.2c0-2.9 2.9-5.2 6.5-5.2s6.5 2.3 6.5 5.2c0 .44-.36.8-.8.8H3.8a.8.8 0 0 1-.8-.8Z"/><circle cx="16.8" cy="9.5" r="2.6" fill="#14161A" opacity=".5"/><path fill="#14161A" d="M16.5 14.3c2.4.2 4.5 1.8 4.5 4.2 0 .38-.32.7-.7.7h-3.1c.15-.6.2-1.25.05-1.95-.2-.95-.55-1.95-.75-2.95Z"/></g>
+  <text x="63" y="39" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="13.5" font-weight="600" letter-spacing="-0.015em">list_people</text>
+  <text x="19" y="81" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">List explicitly opted-in contacts</text>
+  <text x="19" y="100" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">with message, call, and claim counts.</text>
+  <rect x="311" y="1" width="298" height="126" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
+  <rect x="329" y="17" width="34" height="34" rx="10" fill="#FFFFFF" stroke="#E2E6EE" stroke-opacity="1" stroke-width="1"/>
+  <g transform="translate(337, 25) scale(0.75)"><rect x="3" y="4" width="18" height="16" rx="4" fill="#14161A" opacity=".5"/><circle cx="8.5" cy="10.5" r="2.1" fill="#14161A"/><path fill="#14161A" d="M5.5 16.2c0-1.5 1.35-2.6 3-2.6s3 1.1 3 2.6v.4h-6v-.4Z"/><rect x="13" y="9" width="5.5" height="1.7" rx=".85" fill="#14161A"/><rect x="13" y="13" width="4" height="1.7" rx=".85" fill="#14161A"/></g>
+  <text x="373" y="39" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="13.5" font-weight="600" letter-spacing="-0.015em">set_person_context</text>
+  <text x="329" y="81" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Store who they are: role, notes,</text>
+  <text x="329" y="100" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">relationship, and initial claims.</text>
+  <rect x="621" y="1" width="298" height="126" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
+  <rect x="639" y="17" width="34" height="34" rx="10" fill="#FFFFFF" stroke="#E2E6EE" stroke-opacity="1" stroke-width="1"/>
+  <g transform="translate(647, 25) scale(0.75)"><rect x="3.5" y="12.5" width="4" height="8" rx="1.4" fill="#14161A" opacity=".5"/><rect x="10" y="7.5" width="4" height="13" rx="1.4" fill="#14161A"/><rect x="16.5" y="4" width="4" height="16.5" rx="1.4" fill="#14161A" opacity=".5"/></g>
+  <text x="683" y="39" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="13.5" font-weight="600" letter-spacing="-0.015em">get_person_stats</text>
+  <text x="639" y="81" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Deterministic cadence, reply latency,</text>
+  <text x="639" y="100" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">initiation ratio, and call totals.</text>
+  <rect x="1" y="139" width="298" height="126" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
+  <rect x="19" y="155" width="34" height="34" rx="10" fill="#FFFFFF" stroke="#E2E6EE" stroke-opacity="1" stroke-width="1"/>
+  <g transform="translate(27, 163) scale(0.75)"><rect x="4" y="3.5" width="2" height="17" rx="1" fill="#14161A" opacity=".5"/><circle cx="5" cy="7" r="2.3" fill="#14161A"/><circle cx="5" cy="12" r="2.3" fill="#14161A"/><circle cx="5" cy="17" r="2.3" fill="#14161A"/><rect x="10" y="5.7" width="10" height="2.6" rx="1.3" fill="#14161A"/><rect x="10" y="10.7" width="7.5" height="2.6" rx="1.3" fill="#14161A" opacity=".5"/><rect x="10" y="15.7" width="10" height="2.6" rx="1.3" fill="#14161A"/></g>
+  <text x="63" y="177" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="13.5" font-weight="600" letter-spacing="-0.015em">get_timeline</text>
+  <text x="19" y="219" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Unified chronological stream of</text>
+  <text x="19" y="238" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">WhatsApp chats and Samsung calls.</text>
+  <rect x="311" y="139" width="298" height="126" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
+  <rect x="329" y="155" width="34" height="34" rx="10" fill="#FFFFFF" stroke="#E2E6EE" stroke-opacity="1" stroke-width="1"/>
+  <g transform="translate(337, 163) scale(0.75)"><circle cx="10.8" cy="10.8" r="7.5" fill="#14161A" opacity=".5"/><path fill="#14161A" d="M15.8 17.2l4.1 4.1a1 1 0 0 0 1.42-1.42l-4.1-4.1a8.5 8.5 0 0 1-1.42 1.42Z"/></g>
+  <text x="373" y="177" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="13.5" font-weight="600" letter-spacing="-0.015em">search_evidence</text>
+  <text x="329" y="219" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Unified SQLite FTS5 BM25 search</text>
+  <text x="329" y="238" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">across chats and call transcripts.</text>
+  <rect x="621" y="139" width="298" height="126" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
+  <rect x="639" y="155" width="34" height="34" rx="10" fill="#FFFFFF" stroke="#E2E6EE" stroke-opacity="1" stroke-width="1"/>
+  <g transform="translate(647, 163) scale(0.75)"><rect x="2.5" y="4.5" width="8.2" height="15" rx="3" fill="#14161A" opacity=".5"/><rect x="13.3" y="4.5" width="8.2" height="15" rx="3" fill="#14161A"/><rect x="4.6" y="8.5" width="4" height="1.6" rx=".8" fill="#14161A"/><rect x="4.6" y="12.2" width="4" height="1.6" rx=".8" fill="#14161A"/></g>
+  <text x="683" y="177" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="13.5" font-weight="600" letter-spacing="-0.015em">call_vs_text_diff</text>
+  <text x="639" y="219" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Pair each call with WhatsApp texts</text>
+  <text x="639" y="238" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">before and after, plus topic splits.</text>
+  <rect x="1" y="277" width="298" height="126" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
+  <rect x="19" y="293" width="34" height="34" rx="10" fill="#FFFFFF" stroke="#E2E6EE" stroke-opacity="1" stroke-width="1"/>
+  <g transform="translate(27, 301) scale(0.75)"><path fill="#14161A" opacity=".5" d="M12 2.2 4.5 5.2v6.1c0 5.1 3.2 8.7 7.5 10.5 4.3-1.8 7.5-5.4 7.5-10.5V5.2L12 2.2Z"/><path fill="#14161A" d="M15.7 9.3a1 1 0 0 0-1.42-1.4l-3.3 3.35-1.3-1.28a1 1 0 1 0-1.4 1.42l2 1.98a1 1 0 0 0 1.42 0l4-4.07Z"/></g>
+  <text x="63" y="315" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="13.5" font-weight="600" letter-spacing="-0.015em">check_claim</text>
+  <text x="19" y="357" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Retrieve cross-channel evidence,</text>
+  <text x="19" y="376" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">context lines, and coverage gaps.</text>
+  <rect x="311" y="277" width="298" height="126" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
+  <rect x="329" y="293" width="34" height="34" rx="10" fill="#FFFFFF" stroke="#E2E6EE" stroke-opacity="1" stroke-width="1"/>
+  <g transform="translate(337, 301) scale(0.75)"><rect x="3" y="9.5" width="2.2" height="5" rx="1.1" fill="#14161A" opacity=".5"/><rect x="7" y="6" width="2.2" height="12" rx="1.1" fill="#14161A"/><rect x="11" y="3.5" width="2.2" height="17" rx="1.1" fill="#14161A"/><rect x="15" y="7" width="2.2" height="10" rx="1.1" fill="#14161A" opacity=".5"/><rect x="19" y="9.5" width="2.2" height="5" rx="1.1" fill="#14161A" opacity=".5"/></g>
+  <text x="373" y="315" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="13.5" font-weight="600" letter-spacing="-0.015em">save_call_transcript</text>
+  <text x="329" y="357" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Cache agent-native transcripts in</text>
+  <text x="329" y="376" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">SQLite and index them into FTS5.</text>
+  <rect x="621" y="277" width="298" height="126" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
+  <rect x="639" y="293" width="34" height="34" rx="10" fill="#FFFFFF" stroke="#E2E6EE" stroke-opacity="1" stroke-width="1"/>
+  <g transform="translate(647, 301) scale(0.75)"><path fill="#14161A" opacity=".5" d="M6 2.5h8.2L19.5 7.8V19c0 1.38-1.12 2.5-2.5 2.5H6A2.5 2.5 0 0 1 3.5 19V5A2.5 2.5 0 0 1 6 2.5Z"/><rect x="7.5" y="11" width="8.5" height="1.8" rx=".9" fill="#14161A"/><rect x="7.5" y="14.8" width="6" height="1.8" rx=".9" fill="#14161A"/><path fill="#14161A" d="M14 2.5v4.3c0 .66.54 1.2 1.2 1.2h4.3L14 2.5Z"/></g>
+  <text x="683" y="315" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="13.5" font-weight="600" letter-spacing="-0.015em">export_report</text>
+  <text x="639" y="357" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Generate local Markdown or JSON</text>
+  <text x="639" y="376" fill="#4A4E57" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">dossiers under ~/.aletheia/reports.</text>
+</svg>
