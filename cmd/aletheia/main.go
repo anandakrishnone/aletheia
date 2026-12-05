@@ -59,6 +59,10 @@ func run(ctx context.Context, args []string) error {
 		return runTranscribe(ctx, rest)
 	case "serve", "mcp":
 		return runServe(ctx, rest)
+	case "stats":
+		return runStats(ctx, rest)
+	case "search":
+		return runSearch(ctx, rest)
 	case "export":
 		return runExport(ctx, rest)
 	case "status":
@@ -523,6 +527,133 @@ func runServe(ctx context.Context, args []string) error {
 	return svc.RunStdio(ctx)
 }
 
+// --- stats ---
+
+func runStats(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("stats", flag.ContinueOnError)
+	dir := fs.String("dir", "", "Data directory (default ~/.aletheia)")
+	personQ := fs.String("person", "", "Opted-in contact name, slug, or phone (required)")
+	after := fs.String("after", "", "Optional start filter (YYYY-MM-DD, 30d, 24h)")
+	before := fs.String("before", "", "Optional end filter (YYYY-MM-DD)")
+	asJSON := fs.Bool("json", false, "Output JSON")
+	if err := fs.Parse(reorderFlagsFirst(args, map[string]bool{
+		"dir": true, "person": true, "after": true, "before": true,
+	})); err != nil {
+		return err
+	}
+	target := strings.TrimSpace(*personQ)
+	if target == "" && fs.NArg() > 0 {
+		target = strings.TrimSpace(strings.Join(fs.Args(), " "))
+	}
+	if target == "" {
+		return fmt.Errorf("usage: aletheia stats --person <name-or-slug> [--after ...] [--before ...] [--json]")
+	}
+	st, _, err := openStore(*dir)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	person, err := st.ResolvePerson(ctx, target)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	aTS, err := analytics.ParseTimeFilter(*after, now)
+	if err != nil {
+		return err
+	}
+	bTS, err := analytics.ParseTimeFilterEnd(*before, now)
+	if err != nil {
+		return err
+	}
+	stats, err := analytics.ComputePersonStats(ctx, st, person, aTS, bTS, time.Local)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		b, _ := json.MarshalIndent(stats, "", "  ")
+		fmt.Println(string(b))
+		return nil
+	}
+	fmt.Printf("%s (%s)\n", person.DisplayName, person.Slug)
+	fmt.Printf("  Messages : %d total (%d Me / %d Them) · %d active days\n", stats.TotalMessages, stats.MessagesFromMe, stats.MessagesFromThem, stats.ActiveDays)
+	fmt.Printf("  Sessions : %d total (initiated %d Me / %d Them)\n", stats.ConversationBlocks, stats.InitiatedByMe, stats.InitiatedByThem)
+	fmt.Printf("  Latency  : Me median %.1fm (p90 %.1fm) · Them median %.1fm (p90 %.1fm)\n", stats.MyReplyMedianMin, stats.MyReplyP90Min, stats.TheirReplyMedianMin, stats.TheirReplyP90Min)
+	fmt.Printf("  Calls    : %d total (%d transcribed, %d pending) · %.1f min total\n", stats.TotalCalls, stats.TranscribedCalls, stats.PendingCalls, stats.TotalCallMinutes)
+	return nil
+}
+
+// --- search ---
+
+func runSearch(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("search", flag.ContinueOnError)
+	dir := fs.String("dir", "", "Data directory (default ~/.aletheia)")
+	personQ := fs.String("person", "", "Opted-in contact name, slug, or phone (required)")
+	channel := fs.String("channel", "all", "Channel filter: all, whatsapp, or call")
+	after := fs.String("after", "", "Optional start filter (YYYY-MM-DD, 30d, 24h)")
+	before := fs.String("before", "", "Optional end filter (YYYY-MM-DD)")
+	limit := fs.Int("limit", 20, "Max results")
+	matchAny := fs.Bool("any", false, "Match any term (OR) instead of all terms (AND)")
+	asJSON := fs.Bool("json", false, "Output JSON")
+	if err := fs.Parse(reorderFlagsFirst(args, map[string]bool{
+		"dir": true, "person": true, "channel": true, "after": true, "before": true, "limit": true,
+	})); err != nil {
+		return err
+	}
+	query := strings.TrimSpace(strings.Join(fs.Args(), " "))
+	if strings.TrimSpace(*personQ) == "" || query == "" {
+		return fmt.Errorf("usage: aletheia search --person <name-or-slug> <query> [--channel all|whatsapp|call] [--json]")
+	}
+	st, _, err := openStore(*dir)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	person, err := st.ResolvePerson(ctx, *personQ)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	aTS, err := analytics.ParseTimeFilter(*after, now)
+	if err != nil {
+		return err
+	}
+	bTS, err := analytics.ParseTimeFilterEnd(*before, now)
+	if err != nil {
+		return err
+	}
+	hits, err := st.SearchEvidence(ctx, store.SearchOptions{
+		PersonID: person.ID,
+		Query:    query,
+		Channel:  *channel,
+		AfterTS:  aTS,
+		BeforeTS: bTS,
+		MatchAny: *matchAny,
+		Limit:    *limit,
+	})
+	if err != nil {
+		return err
+	}
+	for i := range hits {
+		hits[i].Snippet = store.RedactOTP(hits[i].Snippet)
+		hits[i].FullText = store.RedactOTP(hits[i].FullText)
+	}
+	if *asJSON {
+		b, _ := json.MarshalIndent(hits, "", "  ")
+		fmt.Println(string(b))
+		return nil
+	}
+	if len(hits) == 0 {
+		fmt.Printf("No matches for %q in %s.\n", query, person.DisplayName)
+		return nil
+	}
+	for _, h := range hits {
+		ts := time.Unix(h.Timestamp, 0).Format("2006-01-02 15:04")
+		fmt.Printf("[%s] %-8s %s (id:%d): %s\n", ts, h.Channel, h.Speaker, h.ItemID, h.Snippet)
+	}
+	return nil
+}
+
 // --- export ---
 
 func runExport(ctx context.Context, args []string) error {
@@ -684,6 +815,8 @@ Usage:
   aletheia sync whatsapp --person <p>   Sync WhatsApp via local waconnect or .zip/.txt export
   aletheia sync calls --person <p>      Selectively pull/import Samsung calls via ADB or folder
   aletheia transcribe --person <p>      Transcribe pending calls (agent-native, gemini, whisper)
+  aletheia stats --person <p>           Print deterministic communication stats in terminal
+  aletheia search --person <p> <query>  Search WhatsApp and call transcripts via local FTS5
   aletheia export --person <p>          Export an evidence-backed Markdown or JSON dossier
   aletheia serve                        Start the local MCP server over stdio
   aletheia status                       Show index totals and local toolchain status
