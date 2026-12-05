@@ -108,6 +108,11 @@ func SyncWhatsAppViaWAConnect(ctx context.Context, st *store.Store, person store
 	if err != nil {
 		return WhatsAppSyncResult{}, err
 	}
+	for i := range msgs {
+		if !msgs[i].FromMe && strings.TrimSpace(msgs[i].SenderName) == "" {
+			msgs[i].SenderName = person.DisplayName
+		}
+	}
 	indexed, err := st.UpsertMessages(ctx, person.ID, msgs)
 	if err != nil {
 		return WhatsAppSyncResult{}, err
@@ -274,10 +279,12 @@ func extractChatTxtFromZip(zipPath string) (string, error) {
 	return string(b), nil
 }
 
-// Matches both Android ("12/05/26, 9:41 am - Name: text") and iOS ("[12/05/26, 9:41:12 AM] Name: text").
+// Matches both Android ("12/05/26, 9:41 am - Name: text", "12/05/26, 9:41 p.m. - Name: text")
+// and iOS ("[12/05/26, 9:41:12 AM] Name: text").
 var (
-	waAndroidLineRe = regexp.MustCompile(`^(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[aApP][mM])?)\s*[-–]\s*(.*)$`)
-	waIOSLineRe     = regexp.MustCompile(`^\[(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[aApP][mM])?)\]\s*(.*)$`)
+	waAndroidLineRe = regexp.MustCompile(`^(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[aApP]\.?[mM]\.?)?)\s*[-–]\s*(.*)$`)
+	waIOSLineRe     = regexp.MustCompile(`^\[(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[aApP]\.?[mM]\.?)?)\]\s*(.*)$`)
+	waIOSAttachRe   = regexp.MustCompile(`(?i)<attached:\s*([^>]+)>`)
 )
 
 type rawTxtMsg struct {
@@ -346,32 +353,54 @@ func ParseWhatsAppTXT(content string, person store.Person, loc *time.Location) [
 			continue
 		}
 		fromMe := isSenderMe(rm.sender, person, len(senderSet))
+		cleanBody := strings.TrimSpace(strings.ReplaceAll(rm.body, "<This message was edited>", ""))
 		msgType := "text"
-		lowerBody := strings.ToLower(strings.TrimSpace(rm.body))
-		switch {
-		case strings.Contains(lowerBody, "<media omitted>") || strings.Contains(lowerBody, "image omitted"):
-			msgType = "media"
-		case strings.Contains(lowerBody, "audio omitted"):
-			msgType = "audio"
-		case strings.Contains(lowerBody, "video omitted"):
-			msgType = "video"
-		case strings.Contains(lowerBody, "document omitted"):
-			msgType = "document"
+		mediaFilename := ""
+		lowerBody := strings.ToLower(cleanBody)
+		if am := waIOSAttachRe.FindStringSubmatch(cleanBody); am != nil {
+			mediaFilename = strings.TrimSpace(am[1])
+			ext := strings.ToLower(filepath.Ext(mediaFilename))
+			switch ext {
+			case ".opus", ".m4a", ".mp3", ".ogg", ".wav":
+				msgType = "audio"
+			case ".mp4", ".mov":
+				msgType = "video"
+			case ".jpg", ".jpeg", ".png", ".webp":
+				msgType = "image"
+			default:
+				msgType = "document"
+			}
+		} else {
+			switch {
+			case strings.Contains(lowerBody, "<media omitted>") || strings.Contains(lowerBody, "image omitted"):
+				msgType = "media"
+			case strings.Contains(lowerBody, "audio omitted"):
+				msgType = "audio"
+			case strings.Contains(lowerBody, "video omitted"):
+				msgType = "video"
+			case strings.Contains(lowerBody, "document omitted"):
+				msgType = "document"
+			case strings.Contains(lowerBody, "sticker omitted"):
+				msgType = "sticker"
+			case lowerBody == "this message was deleted" || lowerBody == "you deleted this message":
+				msgType = "deleted"
+			}
 		}
 
-		sig := fmt.Sprintf("%d|%s|%s", ts.Unix(), rm.sender, rm.body)
+		sig := fmt.Sprintf("%d|%s|%s", ts.Unix(), rm.sender, cleanBody)
 		occ := dupCounter[sig]
 		dupCounter[sig] = occ + 1
 
 		out = append(out, store.Message{
-			PersonID:   person.ID,
-			ExternalID: hashExternalID(ts.Unix(), rm.sender, rm.body, occ),
-			Source:     "export_txt",
-			SenderName: rm.sender,
-			FromMe:     fromMe,
-			Timestamp:  ts.Unix(),
-			MsgType:    msgType,
-			Body:       rm.body,
+			PersonID:      person.ID,
+			ExternalID:    hashExternalID(ts.Unix(), rm.sender, cleanBody, occ),
+			Source:        "export_txt",
+			SenderName:    rm.sender,
+			FromMe:        fromMe,
+			Timestamp:     ts.Unix(),
+			MsgType:       msgType,
+			Body:          cleanBody,
+			MediaFilename: mediaFilename,
 		})
 	}
 	return out
@@ -445,6 +474,7 @@ func parseWhatsAppDateTime(dateStr, timeStr string, dayFirst bool, loc *time.Loc
 	}
 
 	tsClean := strings.ToUpper(strings.TrimSpace(timeStr))
+	tsClean = strings.ReplaceAll(tsClean, ".", "")
 	tsClean = strings.Join(strings.Fields(tsClean), " ")
 	isAM := strings.HasSuffix(tsClean, "AM")
 	isPM := strings.HasSuffix(tsClean, "PM")
