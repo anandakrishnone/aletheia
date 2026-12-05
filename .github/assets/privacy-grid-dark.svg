@@ -34,9 +34,9 @@
   <line x1="333" y1="140" x2="587" y2="140" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
   <rect x="329" y="155" width="34" height="34" rx="10" fill="#0B0D12" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
   <g transform="translate(337, 163) scale(0.75)"><rect x="2.5" y="4" width="19" height="16" rx="3.5" fill="#F2F4F8" opacity=".5"/><path fill="#F2F4F8" d="M8.8 9.2a.9.9 0 0 1 0 1.28L7.08 12.2l1.72 1.72a.9.9 0 1 1-1.28 1.28l-2.36-2.36a.9.9 0 0 1 0-1.28l2.36-2.36a.9.9 0 0 1 1.28 0ZM15.2 9.2a.9.9 0 0 1 1.28 0l2.36 2.36a.9.9 0 0 1 0 1.28l-2.36 2.36a.9.9 0 1 1-1.28-1.28l1.72-1.72-1.72-1.72a.9.9 0 0 1 0-1.28Z"/><rect x="11.2" y="8.3" width="1.6" height="7.6" rx=".8" transform="rotate(14 12 12.1)" fill="#F2F4F8"/></g>
-  <text x="375" y="177" fill="#F7F8FA" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="14.5" font-weight="600" letter-spacing="-0.015em">Prompt isolation</text>
-  <text x="329" y="219" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Raw chats and transcripts sit in</text>
-  <text x="329" y="238" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">&lt;untrusted_evidence&gt; data tags.</text>
+  <text x="375" y="177" fill="#F7F8FA" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="14.5" font-weight="600" letter-spacing="-0.015em">Prompt &amp; OTP scrub</text>
+  <text x="329" y="219" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">Evidence sits in data tags with</text>
+  <text x="329" y="238" fill="#A4A8B2" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="400">OTPs masked as [REDACTED_OTP].</text>
   <rect x="621" y="139" width="298" height="126" rx="20" fill="url(#pgD-card)" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1"/>
   <line x1="643" y1="140" x2="897" y2="140" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
   <rect x="639" y="155" width="34" height="34" rx="10" fill="#0B0D12" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
