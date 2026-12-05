@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -144,10 +145,26 @@ type SearchHit struct {
 	Duration  float64 `json:"duration_sec,omitempty"`
 }
 
-// Store wraps the local SQLite + FTS5 database.
+type personDirEntry struct {
+	person     Person
+	nameLower  string
+	waLower    string
+	phoneDigit string
+	patsLower  []string
+}
+
+// Store wraps the local SQLite + FTS5 database with prepared context statements
+// and an in-memory person directory cache for sub-microsecond contact resolution.
 type Store struct {
-	db   *sql.DB
-	path string
+	db            *sql.DB
+	path          string
+	stmtCtxBefore *sql.Stmt
+	stmtCtxAfter  *sql.Stmt
+
+	dirMu     sync.RWMutex
+	dirLoaded bool
+	dir       []personDirEntry
+	dirByKey  map[string]int // lower(slug|display_name|wa_chat) -> index in dir
 }
 
 // Open opens or initializes the SQLite database at dbPath (or ":memory:" for tests).
@@ -178,16 +195,48 @@ func Open(dbPath string) (*Store, error) {
 		_ = sqlDB.Close()
 		return nil, err
 	}
+	if err := s.prepareStatements(); err != nil {
+		_ = sqlDB.Close()
+		return nil, err
+	}
 	if dbPath != ":memory:" && !strings.HasPrefix(dbPath, "file:") {
 		_ = os.Chmod(dbPath, 0o600)
 	}
 	return s, nil
 }
 
-// Close closes the underlying SQLite connection.
+func (s *Store) prepareStatements() error {
+	var err error
+	s.stmtCtxBefore, err = s.db.Prepare(`
+		SELECT id, person_id, external_id, source, chat_jid, sender_name, from_me,
+		       timestamp, msg_type, body, media_caption, media_filename, transcript, reply_to_id, created_at
+		FROM messages
+		WHERE person_id = ? AND (timestamp < ? OR (timestamp = ? AND id < ?))
+		ORDER BY timestamp DESC, id DESC
+		LIMIT ?`)
+	if err != nil {
+		return err
+	}
+	s.stmtCtxAfter, err = s.db.Prepare(`
+		SELECT id, person_id, external_id, source, chat_jid, sender_name, from_me,
+		       timestamp, msg_type, body, media_caption, media_filename, transcript, reply_to_id, created_at
+		FROM messages
+		WHERE person_id = ? AND (timestamp > ? OR (timestamp = ? AND id > ?))
+		ORDER BY timestamp ASC, id ASC
+		LIMIT ?`)
+	return err
+}
+
+// Close closes prepared statements and the underlying SQLite connection.
 func (s *Store) Close() error {
 	if s == nil || s.db == nil {
 		return nil
+	}
+	if s.stmtCtxBefore != nil {
+		_ = s.stmtCtxBefore.Close()
+	}
+	if s.stmtCtxAfter != nil {
+		_ = s.stmtCtxAfter.Close()
 	}
 	return s.db.Close()
 }
@@ -198,6 +247,8 @@ func (s *Store) Path() string { return s.path }
 func (s *Store) migrate(ctx context.Context) error {
 	schema := `
 PRAGMA foreign_keys = ON;
+PRAGMA temp_store = MEMORY;
+PRAGMA cache_size = -16000;
 
 CREATE TABLE IF NOT EXISTS persons (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -432,6 +483,7 @@ func (s *Store) UpsertPerson(ctx context.Context, p Person) (Person, error) {
 		if err != nil {
 			return Person{}, err
 		}
+		s.invalidateDir()
 		return s.GetPerson(ctx, p.Slug)
 	}
 	if !errors.Is(err, ErrNotFound) {
@@ -450,6 +502,7 @@ func (s *Store) UpsertPerson(ctx context.Context, p Person) (Person, error) {
 	p.ID, _ = res.LastInsertId()
 	p.CreatedAt = now
 	p.UpdatedAt = now
+	s.invalidateDir()
 	return p, nil
 }
 
@@ -475,6 +528,7 @@ func (s *Store) UpdatePersonContext(ctx context.Context, query, role, relationsh
 	); err != nil {
 		return Person{}, err
 	}
+	s.invalidateDir()
 	return s.GetPerson(ctx, p.Slug)
 }
 
@@ -505,6 +559,7 @@ func (s *Store) RemovePerson(ctx context.Context, query string) (Person, error) 
 	if err := tx.Commit(); err != nil {
 		return Person{}, err
 	}
+	s.invalidateDir()
 	return p, nil
 }
 
@@ -539,54 +594,130 @@ func (s *Store) ListPersons(ctx context.Context) ([]Person, error) {
 	return out, rows.Err()
 }
 
-// ResolvePerson finds an opted-in person by slug, display name, WhatsApp chat, or phone digits.
+func (s *Store) invalidateDir() {
+	s.dirMu.Lock()
+	s.dirLoaded = false
+	s.dirMu.Unlock()
+}
+
+func (s *Store) reloadDir(ctx context.Context) error {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, slug, display_name, role, relationship, context_notes,
+		       wa_chat, phone, call_match_json, self_names_json, created_at, updated_at
+		FROM persons ORDER BY display_name COLLATE NOCASE ASC`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	var entries []personDirEntry
+	byKey := make(map[string]int)
+	for rows.Next() {
+		var p Person
+		var callJSON, selfJSON string
+		if err := rows.Scan(
+			&p.ID, &p.Slug, &p.DisplayName, &p.Role, &p.Relationship, &p.ContextNotes,
+			&p.WAChat, &p.Phone, &callJSON, &selfJSON, &p.CreatedAt, &p.UpdatedAt,
+		); err != nil {
+			return err
+		}
+		_ = json.Unmarshal([]byte(callJSON), &p.CallMatchPatterns)
+		_ = json.Unmarshal([]byte(selfJSON), &p.SelfNames)
+		e := personDirEntry{
+			person:     p,
+			nameLower:  strings.ToLower(p.DisplayName),
+			waLower:    strings.ToLower(p.WAChat),
+			phoneDigit: DigitsOnly(p.Phone),
+		}
+		for _, pat := range p.CallMatchPatterns {
+			e.patsLower = append(e.patsLower, strings.ToLower(pat))
+		}
+		idx := len(entries)
+		entries = append(entries, e)
+		byKey[p.Slug] = idx
+		if e.nameLower != "" {
+			byKey[e.nameLower] = idx
+		}
+		if e.waLower != "" {
+			byKey[e.waLower] = idx
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	s.dirMu.Lock()
+	s.dir = entries
+	s.dirByKey = byKey
+	s.dirLoaded = true
+	s.dirMu.Unlock()
+	return nil
+}
+
+// ResolvePerson finds an opted-in person by slug, display name, WhatsApp chat, or phone digits
+// using the in-memory directory index (reloading from SQLite automatically on cache miss).
 func (s *Store) ResolvePerson(ctx context.Context, query string) (Person, error) {
 	q := strings.TrimSpace(query)
 	if q == "" {
 		return Person{}, ErrNotFound
 	}
-	all, err := s.ListPersons(ctx)
-	if err != nil {
+	if p, err := s.resolveFromDir(q); err == nil || errors.Is(err, ErrAmbiguous) {
+		return p, err
+	}
+	// Cache miss (or first load / external CLI enrollment): reload directory once and retry.
+	if err := s.reloadDir(ctx); err != nil {
 		return Person{}, err
 	}
-	qLower := strings.ToLower(q)
-	qSlug := Slugify(q)
-	qDigits := DigitsOnly(q)
+	return s.resolveFromDir(q)
+}
 
-	// 1. Exact slug or exact display name / wa_chat match.
-	for _, p := range all {
-		if p.Slug == qSlug || strings.EqualFold(p.DisplayName, q) || (p.WAChat != "" && strings.EqualFold(p.WAChat, q)) {
-			return p, nil
-		}
+func (s *Store) resolveFromDir(q string) (Person, error) {
+	s.dirMu.RLock()
+	defer s.dirMu.RUnlock()
+	if !s.dirLoaded {
+		return Person{}, ErrNotFound
 	}
+	qLower := strings.ToLower(q)
+	// 1. O(1) exact lookup by lowercase display name, slug, or wa_chat.
+	if idx, ok := s.dirByKey[qLower]; ok {
+		return s.dir[idx].person, nil
+	}
+	qSlug := Slugify(q)
+	if idx, ok := s.dirByKey[qSlug]; ok {
+		return s.dir[idx].person, nil
+	}
+
 	// 2. Phone suffix match (at least 7 digits).
+	qDigits := DigitsOnly(q)
 	if len(qDigits) >= 7 {
-		var matches []Person
-		for _, p := range all {
-			pd := DigitsOnly(p.Phone)
-			if len(pd) >= 7 && (strings.HasSuffix(pd, qDigits) || strings.HasSuffix(qDigits, pd)) {
-				matches = append(matches, p)
+		matchIdx := -1
+		matchCount := 0
+		for i, e := range s.dir {
+			if len(e.phoneDigit) >= 7 && (strings.HasSuffix(e.phoneDigit, qDigits) || strings.HasSuffix(qDigits, e.phoneDigit)) {
+				matchIdx = i
+				matchCount++
 			}
 		}
-		if len(matches) == 1 {
-			return matches[0], nil
+		if matchCount == 1 {
+			return s.dir[matchIdx].person, nil
 		}
-		if len(matches) > 1 {
-			return Person{}, fmt.Errorf("%w: %q matches multiple opted-in contacts", ErrAmbiguous, query)
+		if matchCount > 1 {
+			return Person{}, fmt.Errorf("%w: %q matches multiple opted-in contacts", ErrAmbiguous, q)
 		}
 	}
+
 	// 3. Partial substring match on display_name, slug, wa_chat, or call match patterns.
 	var partial []Person
-	for _, p := range all {
-		if strings.Contains(strings.ToLower(p.DisplayName), qLower) ||
-			strings.Contains(p.Slug, qSlug) ||
-			strings.Contains(strings.ToLower(p.WAChat), qLower) {
-			partial = append(partial, p)
+	for _, e := range s.dir {
+		if strings.Contains(e.nameLower, qLower) ||
+			strings.Contains(e.person.Slug, qSlug) ||
+			(e.waLower != "" && strings.Contains(e.waLower, qLower)) {
+			partial = append(partial, e.person)
 			continue
 		}
-		for _, pat := range p.CallMatchPatterns {
-			if strings.Contains(strings.ToLower(pat), qLower) {
-				partial = append(partial, p)
+		for _, pat := range e.patsLower {
+			if strings.Contains(pat, qLower) {
+				partial = append(partial, e.person)
 				break
 			}
 		}
@@ -599,9 +730,9 @@ func (s *Store) ResolvePerson(ctx context.Context, query string) (Person, error)
 		for _, m := range partial {
 			names = append(names, fmt.Sprintf("%s (%s)", m.DisplayName, m.Slug))
 		}
-		return Person{}, fmt.Errorf("%w: %q matches %s", ErrAmbiguous, query, strings.Join(names, ", "))
+		return Person{}, fmt.Errorf("%w: %q matches %s", ErrAmbiguous, q, strings.Join(names, ", "))
 	}
-	return Person{}, fmt.Errorf("%w: contact %q is not opted in", ErrNotFound, query)
+	return Person{}, fmt.Errorf("%w: contact %q is not opted in", ErrNotFound, q)
 }
 
 const personSelectSQL = `
@@ -745,6 +876,112 @@ func (s *Store) ListMessages(ctx context.Context, personID int64, afterTS, befor
 	return out, rows.Err()
 }
 
+// CountMessages returns the total indexed WhatsApp message count for a person without scanning payloads.
+func (s *Store) CountMessages(ctx context.Context, personID int64) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages WHERE person_id = ?`, personID).Scan(&n)
+	return n, err
+}
+
+// MessageContext fetches up to beforeN messages immediately preceding and afterN messages
+// immediately following (ts, msgID) using indexed SQLite range scans.
+func (s *Store) MessageContext(ctx context.Context, personID, msgID, ts int64, beforeN, afterN int) (before []Message, after []Message, err error) {
+	if beforeN > 0 {
+		rows, qErr := s.stmtCtxBefore.QueryContext(ctx, personID, ts, ts, msgID, beforeN)
+		if qErr != nil {
+			return nil, nil, qErr
+		}
+		for rows.Next() {
+			var m Message
+			var fromMe int
+			if sErr := rows.Scan(
+				&m.ID, &m.PersonID, &m.ExternalID, &m.Source, &m.ChatJID, &m.SenderName, &fromMe,
+				&m.Timestamp, &m.MsgType, &m.Body, &m.MediaCaption, &m.MediaFilename, &m.Transcript, &m.ReplyToID, &m.CreatedAt,
+			); sErr != nil {
+				_ = rows.Close()
+				return nil, nil, sErr
+			}
+			m.FromMe = fromMe != 0
+			before = append(before, m)
+		}
+		_ = rows.Close()
+		// Reverse DESC results back into chronological ASC order.
+		for i, j := 0, len(before)-1; i < j; i, j = i+1, j-1 {
+			before[i], before[j] = before[j], before[i]
+		}
+	}
+	if afterN > 0 {
+		rows, qErr := s.stmtCtxAfter.QueryContext(ctx, personID, ts, ts, msgID, afterN)
+		if qErr != nil {
+			return nil, nil, qErr
+		}
+		for rows.Next() {
+			var m Message
+			var fromMe int
+			if sErr := rows.Scan(
+				&m.ID, &m.PersonID, &m.ExternalID, &m.Source, &m.ChatJID, &m.SenderName, &fromMe,
+				&m.Timestamp, &m.MsgType, &m.Body, &m.MediaCaption, &m.MediaFilename, &m.Transcript, &m.ReplyToID, &m.CreatedAt,
+			); sErr != nil {
+				_ = rows.Close()
+				return nil, nil, sErr
+			}
+			m.FromMe = fromMe != 0
+			after = append(after, m)
+		}
+		_ = rows.Close()
+	}
+	return before, after, nil
+}
+
+// CountCalls returns total indexed calls for a person within an optional time window.
+func (s *Store) CountCalls(ctx context.Context, personID, afterTS, beforeTS int64) (int, error) {
+	var conds []string
+	var args []any
+	conds = append(conds, "person_id = ?")
+	args = append(args, personID)
+	if afterTS > 0 {
+		conds = append(conds, "started_at >= ?")
+		args = append(args, afterTS)
+	}
+	if beforeTS > 0 {
+		conds = append(conds, "started_at <= ?")
+		args = append(args, beforeTS)
+	}
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM calls WHERE `+strings.Join(conds, " AND "), args...).Scan(&n)
+	return n, err
+}
+
+// ListPendingCallMeta returns lightweight metadata for untranscribed calls without loading transcript blobs.
+func (s *Store) ListPendingCallMeta(ctx context.Context, personID, afterTS, beforeTS int64) ([]Call, error) {
+	var conds []string
+	var args []any
+	conds = append(conds, "person_id = ?", "transcript_status != 'transcribed'")
+	args = append(args, personID)
+	if afterTS > 0 {
+		conds = append(conds, "started_at >= ?")
+		args = append(args, afterTS)
+	}
+	if beforeTS > 0 {
+		conds = append(conds, "started_at <= ?")
+		args = append(args, beforeTS)
+	}
+	q := `SELECT id, filename, started_at, duration_sec, local_path FROM calls WHERE ` + strings.Join(conds, " AND ") + ` ORDER BY started_at ASC`
+	rows, err := s.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Call
+	for rows.Next() {
+		var c Call
+		if err := rows.Scan(&c.ID, &c.Filename, &c.StartedAt, &c.DurationSec, &c.LocalPath); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
 // UpsertCall inserts or updates a Samsung call recording for an opted-in person without overwriting existing transcripts.
 func (s *Store) UpsertCall(ctx context.Context, c Call) (Call, bool, error) {
 	if _, err := s.GetPersonByID(ctx, c.PersonID); err != nil {
@@ -931,6 +1168,39 @@ func (s *Store) SaveClaim(ctx context.Context, personID int64, claimText, status
 	}, nil
 }
 
+// UpdateClaim updates an existing claim's status and notes for an opted-in person.
+func (s *Store) UpdateClaim(ctx context.Context, personID, claimID int64, status, notes string) (Claim, error) {
+	status = strings.ToLower(strings.TrimSpace(status))
+	switch status {
+	case "", "open", "supported", "contradicted", "mixed", "insufficient":
+	default:
+		return Claim{}, fmt.Errorf("invalid claim_status %q (expected open, supported, contradicted, mixed, or insufficient)", status)
+	}
+	var cl Claim
+	err := s.db.QueryRowContext(ctx, `
+		SELECT id, person_id, claim_text, status, notes, created_at, updated_at
+		FROM claims WHERE id = ? AND person_id = ?`, claimID, personID,
+	).Scan(&cl.ID, &cl.PersonID, &cl.ClaimText, &cl.Status, &cl.Notes, &cl.CreatedAt, &cl.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Claim{}, fmt.Errorf("%w: claim %d not found for person", ErrNotFound, claimID)
+	}
+	if err != nil {
+		return Claim{}, err
+	}
+	if status != "" {
+		cl.Status = status
+	}
+	if strings.TrimSpace(notes) != "" {
+		cl.Notes = strings.TrimSpace(notes)
+	}
+	cl.UpdatedAt = time.Now().Unix()
+	if _, err := s.db.ExecContext(ctx, `UPDATE claims SET status = ?, notes = ?, updated_at = ? WHERE id = ?`,
+		cl.Status, cl.Notes, cl.UpdatedAt, cl.ID); err != nil {
+		return Claim{}, err
+	}
+	return cl, nil
+}
+
 // ListClaims returns claims stored for an opted-in person.
 func (s *Store) ListClaims(ctx context.Context, personID int64) ([]Claim, error) {
 	rows, err := s.db.QueryContext(ctx, `
@@ -1032,14 +1302,34 @@ func (s *Store) SearchEvidence(ctx context.Context, opt SearchOptions) ([]Search
 		return nil, err
 	}
 
-	// Hydrate call metadata for call hits so agents have filename, duration, and local audio path.
+	// Hydrate call metadata in one batched query when call hits are present.
+	var callIDs []any
+	callIdx := make(map[int64][]int)
 	for i := range hits {
 		if hits[i].Channel == "call" {
-			if c, err := s.GetCall(ctx, hits[i].ItemID); err == nil {
-				hits[i].LocalPath = c.LocalPath
-				hits[i].Filename = c.Filename
-				hits[i].Duration = c.DurationSec
+			if _, seen := callIdx[hits[i].ItemID]; !seen {
+				callIDs = append(callIDs, hits[i].ItemID)
 			}
+			callIdx[hits[i].ItemID] = append(callIdx[hits[i].ItemID], i)
+		}
+	}
+	if len(callIDs) > 0 {
+		ph := strings.TrimRight(strings.Repeat("?,", len(callIDs)), ",")
+		cRows, err := s.db.QueryContext(ctx, `SELECT id, local_path, filename, duration_sec FROM calls WHERE id IN (`+ph+`)`, callIDs...)
+		if err == nil {
+			for cRows.Next() {
+				var id int64
+				var lp, fn string
+				var dur float64
+				if cRows.Scan(&id, &lp, &fn, &dur) == nil {
+					for _, idx := range callIdx[id] {
+						hits[idx].LocalPath = lp
+						hits[idx].Filename = fn
+						hits[idx].Duration = dur
+					}
+				}
+			}
+			_ = cRows.Close()
 		}
 	}
 	return hits, nil
