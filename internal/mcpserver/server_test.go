@@ -127,6 +127,20 @@ func TestMCPServerEndToEndToolsPromptsAndResources(t *testing.T) {
 		t.Fatalf("expected both WhatsApp and Call evidence in check_claim output:\n%s", txt)
 	}
 
+	// Persist verified verdict on saved claim #1 via set_person_context.
+	updRes, err := cliSess.CallTool(ctx, &sdkmcp.CallToolParams{
+		Name: "set_person_context",
+		Arguments: map[string]any{
+			"person":       "Meera",
+			"claim_id":     1,
+			"claim_status": "contradicted",
+			"claim_notes":  "Call on Nov 20 requested two additional weeks.",
+		},
+	})
+	if err != nil || updRes.IsError {
+		t.Fatalf("set_person_context claim update failed: err=%v res=%+v", err, updRes)
+	}
+
 	expRes, err := cliSess.CallTool(ctx, &sdkmcp.CallToolParams{
 		Name:      "export_report",
 		Arguments: map[string]any{"person": "Meera", "format": "md"},
