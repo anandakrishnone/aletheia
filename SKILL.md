@@ -19,7 +19,7 @@ Use this skill when the user wants to install `aletheia`, wire it into their loc
    # Windows
    irm https://raw.githubusercontent.com/anandakrishnone/aletheia/main/install.ps1 | iex
    ```
-3. Auto-wire installed AI hosts over MCP stdio:
+3. Auto-wire installed AI hosts over MCP stdio (safe to re-run when upgrading; `~/.aletheia/` is preserved in place):
    ```bash
    ~/.local/bin/aletheia connect --agent auto --json
    ```
