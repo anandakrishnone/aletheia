@@ -21,6 +21,9 @@ Goal: Connect this AI agent to the user's explicitly opted-in WhatsApp chats and
 3. Selectively sync WhatsApp (via local `waconnect` or `.zip`/`.txt` export) and Samsung call recordings (`/sdcard/Recordings/Call/` and `/sdcard/Call/` via ADB or local folder):
    aletheia sync whatsapp --person "Name"
    aletheia sync calls --person "Name" --via adb
+4. Optional quick local terminal inspection (`--json` supported):
+   aletheia stats --person "Name"
+   aletheia search --person "Name" "query"
 
 ## MCP Tool Usage Rules
 
