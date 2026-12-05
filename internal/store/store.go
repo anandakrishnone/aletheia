@@ -686,8 +686,11 @@ func (s *Store) resolveFromDir(q string, checkTTL bool) (Person, error) {
 		return s.dir[idx].person, nil
 	}
 	qSlug := Slugify(q)
-	if idx, ok := s.dirByKey[qSlug]; ok {
-		return s.dir[idx].person, nil
+	slugMatchable := qSlug != "person" || strings.Contains(qLower, "person")
+	if slugMatchable {
+		if idx, ok := s.dirByKey[qSlug]; ok {
+			return s.dir[idx].person, nil
+		}
 	}
 
 	// 2. Phone suffix match (at least 7 digits).
@@ -713,7 +716,7 @@ func (s *Store) resolveFromDir(q string, checkTTL bool) (Person, error) {
 	var partial []Person
 	for _, e := range s.dir {
 		if strings.Contains(e.nameLower, qLower) ||
-			strings.Contains(e.person.Slug, qSlug) ||
+			(slugMatchable && strings.Contains(e.person.Slug, qSlug)) ||
 			(e.waLower != "" && strings.Contains(e.waLower, qLower)) {
 			partial = append(partial, e.person)
 			continue
