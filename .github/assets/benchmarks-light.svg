@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 356" width="920" height="356" fill="none" role="img" aria-label="aletheia benchmarks on Apple M4, Daylight">
   <rect x="1" y="1" width="298" height="118" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
   <text x="150" y="29" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="10" font-weight="600" letter-spacing="0.08em">CONTACT LOOKUP</text>
-  <text x="150" y="75" text-anchor="middle" fill="#101114" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="38" font-weight="500" letter-spacing="-0.035em">0.17<tspan fill="#73767E" font-size="19" font-weight="400" dx="5">ms</tspan></text>
-  <text x="150" y="100" text-anchor="middle" fill="#73767E" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11" font-weight="400">ResolvePerson · 25 contacts</text>
+  <text x="150" y="75" text-anchor="middle" fill="#101114" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="38" font-weight="500" letter-spacing="-0.035em">59.0<tspan fill="#73767E" font-size="19" font-weight="400" dx="5">ns</tspan></text>
+  <text x="150" y="100" text-anchor="middle" fill="#73767E" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11" font-weight="400">ResolvePerson · 1 alloc</text>
   <rect x="311" y="1" width="298" height="118" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
   <text x="460" y="29" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="10" font-weight="600" letter-spacing="0.08em">TOOL DISCOVERY</text>
-  <text x="460" y="75" text-anchor="middle" fill="#101114" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="38" font-weight="500" letter-spacing="-0.035em">0.27<tspan fill="#73767E" font-size="19" font-weight="400" dx="5">ms</tspan></text>
-  <text x="460" y="100" text-anchor="middle" fill="#73767E" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11" font-weight="400">tools/list · ~1,700 tok</text>
+  <text x="460" y="75" text-anchor="middle" fill="#101114" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="38" font-weight="500" letter-spacing="-0.035em">0.29<tspan fill="#73767E" font-size="19" font-weight="400" dx="5">ms</tspan></text>
+  <text x="460" y="100" text-anchor="middle" fill="#73767E" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11" font-weight="400">tools/list · ~1,790 tok</text>
   <rect x="621" y="1" width="298" height="118" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
-  <text x="770" y="29" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="10" font-weight="600" letter-spacing="0.08em">FTS5 EVIDENCE</text>
-  <text x="770" y="75" text-anchor="middle" fill="#101114" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="38" font-weight="500" letter-spacing="-0.035em">0.69<tspan fill="#73767E" font-size="19" font-weight="400" dx="5">ms</tspan></text>
-  <text x="770" y="100" text-anchor="middle" fill="#73767E" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11" font-weight="400">search_evidence · 2,100 items</text>
+  <text x="770" y="29" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="10" font-weight="600" letter-spacing="0.08em">CLAIM VERIFY</text>
+  <text x="770" y="75" text-anchor="middle" fill="#101114" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="38" font-weight="500" letter-spacing="-0.035em">0.95<tspan fill="#73767E" font-size="19" font-weight="400" dx="5">ms</tspan></text>
+  <text x="770" y="100" text-anchor="middle" fill="#73767E" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11" font-weight="400">check_claim · WA + calls</text>
   <rect x="1" y="133" width="918" height="222" rx="20" fill="#F8F9FB" stroke="#E5E8EE" stroke-opacity="1" stroke-width="1"/>
   <text x="118" y="159" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="10" font-weight="600" letter-spacing="0.08em">OPERATION</text>
   <text x="398" y="159" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="10" font-weight="600" letter-spacing="0.08em">RELATIVE LATENCY</text>
@@ -19,31 +19,31 @@
   <line x1="24" y1="171" x2="896" y2="171" stroke="#E9ECF2" stroke-opacity="1" stroke-width="1"/>
   <text x="118" y="193" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">ResolvePerson</text>
   <rect x="228" y="185.5" width="340" height="6" rx="3" fill="#E8EBF1"/>
-  <rect x="228" y="185.5" width="12" height="6" rx="3" fill="#14161A"/>
-  <text x="650" y="193" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">0.17 ms</text>
-  <text x="808" y="193" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11.5" font-weight="400">34.6 KB · 422 allocs</text>
+  <rect x="228" y="185.5" width="8" height="6" rx="3" fill="#14161A"/>
+  <text x="650" y="193" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">59.0 ns</text>
+  <text x="808" y="193" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11.5" font-weight="400">16 B · 1 alloc</text>
   <line x1="24" y1="206" x2="896" y2="206" stroke="#E9ECF2" stroke-opacity="1" stroke-width="1"/>
   <text x="118" y="228" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">tools/list</text>
   <rect x="228" y="220.5" width="340" height="6" rx="3" fill="#E8EBF1"/>
-  <rect x="228" y="220.5" width="19" height="6" rx="3" fill="#14161A"/>
-  <text x="650" y="228" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">0.27 ms</text>
-  <text x="808" y="228" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11.5" font-weight="400">6,806 B · ~1,700 tok</text>
+  <rect x="228" y="220.5" width="27" height="6" rx="3" fill="#14161A"/>
+  <text x="650" y="228" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">0.29 ms</text>
+  <text x="808" y="228" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11.5" font-weight="400">7,165 B · ~1,790 tok</text>
   <line x1="24" y1="241" x2="896" y2="241" stroke="#E9ECF2" stroke-opacity="1" stroke-width="1"/>
   <text x="118" y="263" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">search_evidence</text>
   <rect x="228" y="255.5" width="340" height="6" rx="3" fill="#E8EBF1"/>
-  <rect x="228" y="255.5" width="49" height="6" rx="3" fill="#14161A"/>
-  <text x="650" y="263" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">0.69 ms</text>
+  <rect x="228" y="255.5" width="48" height="6" rx="3" fill="#14161A"/>
+  <text x="650" y="263" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">0.52 ms</text>
   <text x="808" y="263" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11.5" font-weight="400">4,230 B · FTS5 BM25</text>
   <line x1="24" y1="276" x2="896" y2="276" stroke="#E9ECF2" stroke-opacity="1" stroke-width="1"/>
   <text x="118" y="298" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">check_claim</text>
   <rect x="228" y="290.5" width="340" height="6" rx="3" fill="#E8EBF1"/>
-  <rect x="228" y="290.5" width="215" height="6" rx="3" fill="#14161A"/>
-  <text x="650" y="298" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">3.05 ms</text>
-  <text x="808" y="298" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11.5" font-weight="400">7,109 B · WA + calls</text>
+  <rect x="228" y="290.5" width="87" height="6" rx="3" fill="#14161A"/>
+  <text x="650" y="298" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">0.95 ms</text>
+  <text x="808" y="298" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11.5" font-weight="400">7,029 B · WA + calls</text>
   <line x1="24" y1="311" x2="896" y2="311" stroke="#E9ECF2" stroke-opacity="1" stroke-width="1"/>
   <text x="118" y="333" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">get_person_stats</text>
   <rect x="228" y="325.5" width="340" height="6" rx="3" fill="#E8EBF1"/>
   <rect x="228" y="325.5" width="340" height="6" rx="3" fill="#14161A"/>
-  <text x="650" y="333" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">4.82 ms</text>
-  <text x="808" y="333" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11.5" font-weight="400">2,807 B · 2,100 items</text>
+  <text x="650" y="333" text-anchor="middle" fill="#101114" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="12.5" font-weight="600">3.72 ms</text>
+  <text x="808" y="333" text-anchor="middle" fill="#6E737D" font-family="'SF Mono', 'IBM Plex Mono', Menlo, ui-monospace, monospace" font-size="11.5" font-weight="400">2,721 B · 2,100 items</text>
 </svg>
