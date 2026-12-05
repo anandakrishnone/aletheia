@@ -137,7 +137,7 @@ Machine-readable setup guides live in [`llms.txt`](llms.txt) and [`SKILL.md`](SK
 | Backend | How it works | Requirement |
 | :--- | :--- | :--- |
 | `agent-native` *(default)* | Leaves `.m4a` files 100% local; MCP tools return `audio_path` so multimodal agents transcribe and cache via `save_call_transcript` | None |
-| `gemini` | Sends audio directly via Gemini REST API (inline under 15 MiB, resumable Files API above 15 MiB) with a multilingual/code-mixed JSON diarization prompt | `GEMINI_API_KEY` |
+| `gemini` | Sends audio via Gemini REST API (`x-goog-api-key` header; inline under 15 MiB, resumable Files API above 15 MiB with immediate post-call file deletion) using a multilingual/code-mixed diarization prompt | `GEMINI_API_KEY` |
 | `whisper` | Runs 100% offline via local `whisper-cli` (`whisper.cpp` + `ffmpeg` 16 kHz mono `.wav` conversion) or OpenAI `whisper` CLI | `whisper-cli` + `ffmpeg`, or `whisper` |
 
 </details>
@@ -187,7 +187,7 @@ Measured on Apple M4 (`CGO_ENABLED=0`, 2,000 WhatsApp messages, 100 transcribed 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/benchmarks-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/benchmarks-light.svg" />
-    <img src=".github/assets/benchmarks-light.svg" alt="aletheia benchmarks on Apple M4: ResolvePerson 59.0 ns, tools/list 0.29 ms, search_evidence 0.52 ms, check_claim 0.95 ms, get_person_stats 3.72 ms" width="100%" />
+    <img src=".github/assets/benchmarks-light.svg" alt="aletheia benchmarks on Apple M4: ResolvePerson 73.6 ns, tools/list 0.28 ms, search_evidence 0.51 ms, get_timeline 0.52 ms, check_claim 0.96 ms, get_person_stats 2.36 ms" width="100%" />
   </picture>
 </div>
 
@@ -243,12 +243,14 @@ aletheia sync calls --person "Rahul" --via adb --dry-run             # Preview S
 aletheia sync calls --person "Rahul" --folder ~/Recordings/Call      # Scan a local recordings dir
 ```
 
-**Transcription & export**
+**Transcription, query & export**
 
 ```bash
 aletheia transcribe --person "Rahul" --backend agent-native          # List pending .m4a paths
 aletheia transcribe --person "Rahul" --backend gemini                # Gemini API (code-mixed speech)
 aletheia transcribe --person "Rahul" --backend whisper               # Offline Whisper transcription
+aletheia stats --person "Rahul"                                      # Deterministic stats in terminal
+aletheia search --person "Rahul" "invoice"                           # Unified FTS5 search in terminal
 aletheia export --person "Rahul" --format md                         # Write Markdown or JSON dossier
 ```
 
