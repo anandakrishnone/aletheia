@@ -29,7 +29,7 @@ func TestMCPServerEndToEndToolsPromptsAndResources(t *testing.T) {
 	}
 	t0 := time.Date(2026, 11, 20, 11, 0, 0, 0, time.UTC).Unix()
 	if _, err := st.UpsertMessages(ctx, p.ID, []store.Message{
-		{ExternalID: "w1", Source: "waconnect", SenderName: "Meera", FromMe: false, Timestamp: t0, Body: "Deposit refund will be credited by Monday"},
+		{ExternalID: "w1", Source: "waconnect", SenderName: "Meera", FromMe: false, Timestamp: t0, Body: "Deposit refund will be credited by Monday. Your verification code is 482910."},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -147,5 +147,61 @@ func TestMCPServerEndToEndToolsPromptsAndResources(t *testing.T) {
 	})
 	if err != nil || expRes.IsError {
 		t.Fatalf("export_report failed: err=%v res=%+v", err, expRes)
+	}
+
+	// Verify remaining tools: list_people, get_person_stats, get_timeline (with OTP redaction),
+	// search_evidence, call_vs_text_diff, and non-opted-in rejection.
+	for _, tc := range []struct {
+		name string
+		args map[string]any
+		want string
+	}{
+		{"list_people", map[string]any{}, "Meera"},
+		{"get_person_stats", map[string]any{"person": "Meera"}, "total_messages"},
+		{"get_timeline", map[string]any{"person": "Meera", "limit": 10, "newest_first": true}, "[REDACTED_OTP]"},
+		{"search_evidence", map[string]any{"person": "Meera", "query": "deposit refund"}, "two more weeks"},
+		{"call_vs_text_diff", map[string]any{"person": "Meera", "topic": "deposit", "window_hours": 12}, "call_windows"},
+	} {
+		res, err := cliSess.CallTool(ctx, &sdkmcp.CallToolParams{Name: tc.name, Arguments: tc.args})
+		if err != nil || res.IsError {
+			t.Fatalf("tool %s failed: err=%v res=%+v", tc.name, err, res)
+		}
+		out := res.Content[0].(*sdkmcp.TextContent).Text
+		if !strings.Contains(out, tc.want) {
+			t.Fatalf("tool %s missing %q in output:\n%s", tc.name, tc.want, out)
+		}
+		if strings.Contains(out, "482910") {
+			t.Fatalf("tool %s leaked unredacted OTP:\n%s", tc.name, out)
+		}
+	}
+
+	// Unselected contact MUST return tool error.
+	badRes, err := cliSess.CallTool(ctx, &sdkmcp.CallToolParams{
+		Name:      "get_person_stats",
+		Arguments: map[string]any{"person": "Not Opted In"},
+	})
+	if err != nil || !badRes.IsError {
+		t.Fatalf("expected error for non-opted-in contact, got err=%v res=%+v", err, badRes)
+	}
+
+	// Exercise all 3 prompts and both resources.
+	for _, pr := range []struct {
+		name string
+		args map[string]string
+	}{
+		{"analyze-person", map[string]string{"person": "Meera", "role": "Landlord"}},
+		{"verify-claim", map[string]string{"person": "Meera", "claim": "Deposit paid Monday"}},
+		{"call-vs-text-diff", map[string]string{"person": "Meera", "topic": "deposit"}},
+	} {
+		got, err := cliSess.GetPrompt(ctx, &sdkmcp.GetPromptParams{Name: pr.name, Arguments: pr.args})
+		if err != nil || len(got.Messages) == 0 {
+			t.Fatalf("prompt %s failed: err=%v got=%+v", pr.name, err, got)
+		}
+	}
+	for _, uri := range []string{"aletheia://people", "aletheia://person/Meera"} {
+		r, err := cliSess.ReadResource(ctx, &sdkmcp.ReadResourceParams{URI: uri})
+		if err != nil || len(r.Contents) == 0 || !strings.Contains(r.Contents[0].Text, "Meera") {
+			t.Fatalf("resource %s failed: err=%v res=%+v", uri, err, r)
+		}
 	}
 }
