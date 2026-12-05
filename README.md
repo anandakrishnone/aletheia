@@ -110,9 +110,34 @@ Machine-readable setup guides live in [`llms.txt`](llms.txt) and [`SKILL.md`](SK
 
 </details>
 
+<details>
+<summary>Updating from an older version</summary>
+
+<br />
+
+Re-run the installer to overwrite the binary. Your `~/.aletheia/` directory (`aletheia.db`, locally pulled Samsung `.m4a` files, and exported dossiers) is preserved and migrated in place, so no re-enrollment or re-syncing is needed.
+
+**macOS & Linux**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/anandakrishnone/aletheia/main/install.sh | sh
+~/.local/bin/aletheia connect --agent auto
+```
+
+**Windows**
+
+```powershell
+irm https://raw.githubusercontent.com/anandakrishnone/aletheia/main/install.ps1 | iex
+aletheia connect --agent auto
+```
+
+After updating the binary, reload MCP in your AI client so updated tool definitions load (in Antigravity reload MCP servers or start a new session, in Claude Code run `/mcp`, in Cursor toggle `aletheia` off and on in MCP settings, and in Claude Desktop, Zed, or Codex restart the app). Verify with `aletheia version` and `aletheia status`.
+
+</details>
+
 ## Tools
 
-9 consolidated tools (`~1,790` tokens total): 8 core analysis and verification tools below plus `list_people`, 3 prompts, and 2 resources.
+9 consolidated tools (`~1,790` tokens total): `list_people` plus the 8 core analysis and verification tools below.
 
 <div align="center">
   <picture>
@@ -126,7 +151,7 @@ Machine-readable setup guides live in [`llms.txt`](llms.txt) and [`SKILL.md`](SK
 
 | MCP Primitive | Available |
 | :--- | :--- |
-| **Directory** | `list_people` · `aletheia://people` · `aletheia://person/{person}` |
+| **Resources** | `aletheia://people` · `aletheia://person/{person}` |
 | **Prompts** | `analyze-person` · `verify-claim` · `call-vs-text-diff` |
 
 <details>
@@ -223,6 +248,7 @@ WhatsApp chats (via `waconnect export -chat <name> -format json` or standard `.z
 aletheia connect --agent auto               # Auto-detect and wire all installed AI hosts
 aletheia connect --no-write --json          # Preview ready-to-paste MCP config snippets
 aletheia status                             # Check local DB totals and installed helpers
+aletheia version                            # Print installed binary version
 aletheia serve                              # Run the MCP server over stdio
 ```
 
@@ -270,7 +296,7 @@ CGO_ENABLED=0 go build -o ~/.local/bin/aletheia ./cmd/aletheia
 CGO_ENABLED=0 go test ./...
 ```
 
-Requires Go 1.24+ (see [`go.mod`](go.mod)), with no CGO or external system libraries.
+Requires Go 1.26+ (see [`go.mod`](go.mod)), with no CGO or external system libraries.
 
 <br />
 
