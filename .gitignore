@@ -1,0 +1,23 @@
+# Binaries
+/aletheia
+/bin/
+*.exe
+*.test
+*.out
+coverage.out
+
+# Local user data (never commit private conversations or recordings)
+.aletheia/
+*.db
+*.db-wal
+*.db-shm
+*.m4a
+*.wav
+*.mp3
+*.amr
+
+# OS & editor junk
+.DS_Store
+.idea/
+.vscode/
+*.swp
