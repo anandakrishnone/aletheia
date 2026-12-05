@@ -192,3 +192,20 @@ func TestParseWAConnectJSON(t *testing.T) {
 		t.Fatalf("unexpected parsed msgs: %+v", msgs)
 	}
 }
+
+func TestParseWhatsAppDottedAMPMAndIOSAttachments(t *testing.T) {
+	person := store.Person{ID: 1, DisplayName: "Priya", SelfNames: []string{"Anand"}}
+	sample := "14/11/2026, 9:16 p.m. - Priya: Sent invoice <This message was edited>\n" +
+		"[14/11/2026, 9:18:05 p.m.] Anand: <attached: 00000012-AUDIO-2026-11-14.opus>\n"
+
+	msgs := ParseWhatsAppTXT(sample, person, time.UTC)
+	if len(msgs) != 2 {
+		t.Fatalf("expected 2 parsed messages, got %d: %+v", len(msgs), msgs)
+	}
+	if msgs[0].Body != "Sent invoice" || time.Unix(msgs[0].Timestamp, 0).UTC().Hour() != 21 {
+		t.Fatalf("unexpected msg0: %+v", msgs[0])
+	}
+	if msgs[1].MsgType != "audio" || msgs[1].MediaFilename != "00000012-AUDIO-2026-11-14.opus" || !msgs[1].FromMe {
+		t.Fatalf("unexpected msg1: %+v", msgs[1])
+	}
+}
