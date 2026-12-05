@@ -548,16 +548,20 @@ func parseOpenAIWhisperJSON(data []byte, audioPath string) (Result, error) {
 
 func audioMIMEType(path string) string {
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".m4a", ".mp4", ".aac":
+	case ".m4a", ".mp4":
 		return "audio/mp4"
+	case ".aac":
+		return "audio/aac"
 	case ".mp3":
 		return "audio/mpeg"
 	case ".wav":
 		return "audio/wav"
-	case ".ogg":
+	case ".ogg", ".opus":
 		return "audio/ogg"
 	case ".amr", ".3ga":
 		return "audio/amr"
+	case ".3gp":
+		return "audio/3gpp"
 	default:
 		return "audio/mp4"
 	}
