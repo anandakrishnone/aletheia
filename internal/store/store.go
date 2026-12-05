@@ -161,10 +161,11 @@ type Store struct {
 	stmtCtxBefore *sql.Stmt
 	stmtCtxAfter  *sql.Stmt
 
-	dirMu     sync.RWMutex
-	dirLoaded bool
-	dir       []personDirEntry
-	dirByKey  map[string]int // lower(slug|display_name|wa_chat) -> index in dir
+	dirMu       sync.RWMutex
+	dirLoaded   bool
+	dirLoadedAt time.Time
+	dir         []personDirEntry
+	dirByKey    map[string]int // lower(slug|display_name|wa_chat) -> index in dir
 }
 
 // Open opens or initializes the SQLite database at dbPath (or ":memory:" for tests).
@@ -650,31 +651,33 @@ func (s *Store) reloadDir(ctx context.Context) error {
 	s.dir = entries
 	s.dirByKey = byKey
 	s.dirLoaded = true
+	s.dirLoadedAt = time.Now()
 	s.dirMu.Unlock()
 	return nil
 }
 
 // ResolvePerson finds an opted-in person by slug, display name, WhatsApp chat, or phone digits
-// using the in-memory directory index (reloading from SQLite automatically on cache miss).
+// using the in-memory directory index (refreshing automatically on cache miss or 5s TTL so
+// external CLI updates are visible to long-lived MCP servers).
 func (s *Store) ResolvePerson(ctx context.Context, query string) (Person, error) {
 	q := strings.TrimSpace(query)
 	if q == "" {
 		return Person{}, ErrNotFound
 	}
-	if p, err := s.resolveFromDir(q); err == nil || errors.Is(err, ErrAmbiguous) {
+	if p, err := s.resolveFromDir(q, true); err == nil || errors.Is(err, ErrAmbiguous) {
 		return p, err
 	}
-	// Cache miss (or first load / external CLI enrollment): reload directory once and retry.
+	// Cache miss, stale TTL, or external CLI enrollment: reload directory once and retry.
 	if err := s.reloadDir(ctx); err != nil {
 		return Person{}, err
 	}
-	return s.resolveFromDir(q)
+	return s.resolveFromDir(q, false)
 }
 
-func (s *Store) resolveFromDir(q string) (Person, error) {
+func (s *Store) resolveFromDir(q string, checkTTL bool) (Person, error) {
 	s.dirMu.RLock()
 	defer s.dirMu.RUnlock()
-	if !s.dirLoaded {
+	if !s.dirLoaded || (checkTTL && time.Since(s.dirLoadedAt) > 5*time.Second) {
 		return Person{}, ErrNotFound
 	}
 	qLower := strings.ToLower(q)
@@ -881,6 +884,205 @@ func (s *Store) CountMessages(ctx context.Context, personID int64) (int, error) 
 	var n int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages WHERE person_id = ?`, personID).Scan(&n)
 	return n, err
+}
+
+// CountMessagesWindow returns indexed WhatsApp message count for a person within an optional time window.
+func (s *Store) CountMessagesWindow(ctx context.Context, personID, afterTS, beforeTS int64) (int, error) {
+	var conds []string
+	var args []any
+	conds = append(conds, "person_id = ?")
+	args = append(args, personID)
+	if afterTS > 0 {
+		conds = append(conds, "timestamp >= ?")
+		args = append(args, afterTS)
+	}
+	if beforeTS > 0 {
+		conds = append(conds, "timestamp <= ?")
+		args = append(args, beforeTS)
+	}
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages WHERE `+strings.Join(conds, " AND "), args...).Scan(&n)
+	return n, err
+}
+
+// ListMessagesOrdered fetches at most limit messages in ASC or DESC timestamp order.
+func (s *Store) ListMessagesOrdered(ctx context.Context, personID, afterTS, beforeTS int64, limit int, newestFirst bool) ([]Message, error) {
+	var conds []string
+	var args []any
+	conds = append(conds, "person_id = ?")
+	args = append(args, personID)
+	if afterTS > 0 {
+		conds = append(conds, "timestamp >= ?")
+		args = append(args, afterTS)
+	}
+	if beforeTS > 0 {
+		conds = append(conds, "timestamp <= ?")
+		args = append(args, beforeTS)
+	}
+	order := "ORDER BY timestamp ASC, id ASC"
+	if newestFirst {
+		order = "ORDER BY timestamp DESC, id DESC"
+	}
+	q := `SELECT id, person_id, external_id, source, chat_jid, sender_name, from_me, timestamp, msg_type, body, media_caption, media_filename, transcript, reply_to_id, created_at
+		FROM messages WHERE ` + strings.Join(conds, " AND ") + " " + order
+	if limit > 0 {
+		q += fmt.Sprintf(" LIMIT %d", limit)
+	}
+	rows, err := s.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]Message, 0, minIntStore(limit, 128))
+	for rows.Next() {
+		var m Message
+		var fromMe int
+		if err := rows.Scan(
+			&m.ID, &m.PersonID, &m.ExternalID, &m.Source, &m.ChatJID, &m.SenderName, &fromMe,
+			&m.Timestamp, &m.MsgType, &m.Body, &m.MediaCaption, &m.MediaFilename, &m.Transcript, &m.ReplyToID, &m.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		m.FromMe = fromMe != 0
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// ListCallsOrdered fetches at most limit calls in ASC or DESC start-time order without decoding JSON segments.
+func (s *Store) ListCallsOrdered(ctx context.Context, personID, afterTS, beforeTS int64, limit int, newestFirst bool) ([]Call, error) {
+	var conds []string
+	var args []any
+	conds = append(conds, "person_id = ?")
+	args = append(args, personID)
+	if afterTS > 0 {
+		conds = append(conds, "started_at >= ?")
+		args = append(args, afterTS)
+	}
+	if beforeTS > 0 {
+		conds = append(conds, "started_at <= ?")
+		args = append(args, beforeTS)
+	}
+	order := "ORDER BY started_at ASC, id ASC"
+	if newestFirst {
+		order = "ORDER BY started_at DESC, id DESC"
+	}
+	q := `SELECT id, person_id, local_path, filename, contact_label, started_at, duration_sec,
+		       transcript_status, transcript_text, transcript_summary
+		FROM calls WHERE ` + strings.Join(conds, " AND ") + " " + order
+	if limit > 0 {
+		q += fmt.Sprintf(" LIMIT %d", limit)
+	}
+	rows, err := s.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]Call, 0, minIntStore(limit, 64))
+	for rows.Next() {
+		var c Call
+		if err := rows.Scan(
+			&c.ID, &c.PersonID, &c.LocalPath, &c.Filename, &c.ContactLabel, &c.StartedAt, &c.DurationSec,
+			&c.TranscriptStatus, &c.TranscriptText, &c.TranscriptSummary,
+		); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// MsgStatsRow is a lightweight projection for ComputePersonStats.
+type MsgStatsRow struct {
+	FromMe        bool
+	Timestamp     int64
+	MsgType       string
+	Body          string
+	MediaCaption  string
+	MediaFilename string
+	Transcript    string
+}
+
+// CallStatsRow is a lightweight projection for ComputePersonStats (skips JSON segment decoding).
+type CallStatsRow struct {
+	StartedAt        int64
+	DurationSec      float64
+	TranscriptStatus string
+	TranscriptText   string
+}
+
+// ListStatsInputs loads only the minimal columns required for deterministic stats computation.
+func (s *Store) ListStatsInputs(ctx context.Context, personID, afterTS, beforeTS int64) ([]MsgStatsRow, []CallStatsRow, error) {
+	var mConds []string
+	var mArgs []any
+	mConds = append(mConds, "person_id = ?")
+	mArgs = append(mArgs, personID)
+	if afterTS > 0 {
+		mConds = append(mConds, "timestamp >= ?")
+		mArgs = append(mArgs, afterTS)
+	}
+	if beforeTS > 0 {
+		mConds = append(mConds, "timestamp <= ?")
+		mArgs = append(mArgs, beforeTS)
+	}
+	mRows, err := s.db.QueryContext(ctx, `
+		SELECT from_me, timestamp, msg_type, body, media_caption, media_filename, transcript
+		FROM messages WHERE `+strings.Join(mConds, " AND ")+` ORDER BY timestamp ASC, id ASC`, mArgs...)
+	if err != nil {
+		return nil, nil, err
+	}
+	var msgs []MsgStatsRow
+	for mRows.Next() {
+		var r MsgStatsRow
+		var fromMe int
+		if err := mRows.Scan(&fromMe, &r.Timestamp, &r.MsgType, &r.Body, &r.MediaCaption, &r.MediaFilename, &r.Transcript); err != nil {
+			_ = mRows.Close()
+			return nil, nil, err
+		}
+		r.FromMe = fromMe != 0
+		msgs = append(msgs, r)
+	}
+	if err := mRows.Err(); err != nil {
+		_ = mRows.Close()
+		return nil, nil, err
+	}
+	_ = mRows.Close()
+
+	var cConds []string
+	var cArgs []any
+	cConds = append(cConds, "person_id = ?")
+	cArgs = append(cArgs, personID)
+	if afterTS > 0 {
+		cConds = append(cConds, "started_at >= ?")
+		cArgs = append(cArgs, afterTS)
+	}
+	if beforeTS > 0 {
+		cConds = append(cConds, "started_at <= ?")
+		cArgs = append(cArgs, beforeTS)
+	}
+	cRows, err := s.db.QueryContext(ctx, `
+		SELECT started_at, duration_sec, transcript_status, transcript_text
+		FROM calls WHERE `+strings.Join(cConds, " AND ")+` ORDER BY started_at ASC, id ASC`, cArgs...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer cRows.Close()
+	var calls []CallStatsRow
+	for cRows.Next() {
+		var c CallStatsRow
+		if err := cRows.Scan(&c.StartedAt, &c.DurationSec, &c.TranscriptStatus, &c.TranscriptText); err != nil {
+			return nil, nil, err
+		}
+		calls = append(calls, c)
+	}
+	return msgs, calls, cRows.Err()
+}
+
+func minIntStore(a, b int) int {
+	if a <= 0 || b < a {
+		return b
+	}
+	return a
 }
 
 // MessageContext fetches up to beforeN messages immediately preceding and afterN messages
