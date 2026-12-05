@@ -805,7 +805,7 @@ func reorderFlagsFirst(args []string, takesValue map[string]bool) []string {
 }
 
 func printUsage() {
-	fmt.Printf(`aletheia %s — 100%% local-first MCP server & CLI for opt-in WhatsApp + Samsung call evidence
+	fmt.Printf(`aletheia %s - 100%% local-first MCP server & CLI for opt-in WhatsApp + Samsung call evidence
 
 Usage:
   aletheia connect [flags]              Auto-detect and wire local AI hosts over MCP stdio
