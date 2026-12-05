@@ -554,7 +554,7 @@ func runExport(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	bTS, err := analytics.ParseTimeFilter(*before, now)
+	bTS, err := analytics.ParseTimeFilterEnd(*before, now)
 	if err != nil {
 		return err
 	}
