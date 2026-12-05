@@ -134,3 +134,15 @@ func TestCallVsTextDiffCheckClaimAndExport(t *testing.T) {
 		t.Fatalf("exported report missing expected sections:\n%s", string(content))
 	}
 }
+
+func TestParseTimeFilterEndInclusive(t *testing.T) {
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	ts, err := ParseTimeFilterEnd("2026-11-15", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := time.Unix(ts, 0).UTC()
+	if got.Hour() != 23 || got.Minute() != 59 || got.Second() != 59 {
+		t.Fatalf("expected 23:59:59 inclusive end-of-day, got %v", got)
+	}
+}
