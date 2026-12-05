@@ -112,7 +112,7 @@ Machine-readable setup guides live in [`llms.txt`](llms.txt) and [`SKILL.md`](SK
 
 ## Tools
 
-9 consolidated tools (`~1,700` tokens total): 8 core analysis and verification tools below plus `list_people`, 3 prompts, and 2 resources.
+9 consolidated tools (`~1,790` tokens total): 8 core analysis and verification tools below plus `list_people`, 3 prompts, and 2 resources.
 
 <div align="center">
   <picture>
@@ -187,7 +187,7 @@ Measured on Apple M4 (`CGO_ENABLED=0`, 2,000 WhatsApp messages, 100 transcribed 
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/benchmarks-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/benchmarks-light.svg" />
-    <img src=".github/assets/benchmarks-light.svg" alt="aletheia benchmarks on Apple M4: ResolvePerson 0.17 ms, tools/list 0.27 ms, search_evidence 0.69 ms, check_claim 3.05 ms, get_person_stats 4.82 ms" width="100%" />
+    <img src=".github/assets/benchmarks-light.svg" alt="aletheia benchmarks on Apple M4: ResolvePerson 59.0 ns, tools/list 0.29 ms, search_evidence 0.52 ms, check_claim 0.95 ms, get_person_stats 3.72 ms" width="100%" />
   </picture>
 </div>
 
