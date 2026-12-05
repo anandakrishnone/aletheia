@@ -272,9 +272,14 @@ func extractChatTxtFromZip(zipPath string) (string, error) {
 		return "", err
 	}
 	defer rc.Close()
-	b, err := io.ReadAll(rc)
+	// Guard against zip bombs (cap single chat transcript at 256 MiB).
+	const maxChatTxtBytes = 256 << 20
+	b, err := io.ReadAll(io.LimitReader(rc, maxChatTxtBytes+1))
 	if err != nil {
 		return "", err
+	}
+	if len(b) > maxChatTxtBytes {
+		return "", fmt.Errorf("WhatsApp transcript inside %s exceeds 256 MiB safety limit", zipPath)
 	}
 	return string(b), nil
 }
@@ -407,16 +412,19 @@ func ParseWhatsAppTXT(content string, person store.Person, loc *time.Location) [
 }
 
 func cleanWhatsAppLine(line string) string {
-	// Normalize narrow no-break spaces (Android 14+ / iOS before am/pm) and strip bidi marks.
+	// Normalize narrow no-break spaces (Android 14+ / iOS before am/pm) and strip bidi/zero-width marks.
 	r := strings.NewReplacer(
 		"\u202f", " ",
 		"\u00a0", " ",
+		"\u200b", "",
 		"\u200e", "",
 		"\u200f", "",
 		"\u202a", "",
 		"\u202c", "",
+		"\u2060", "",
 		"\u2066", "",
 		"\u2069", "",
+		"\ufeff", "",
 	)
 	return r.Replace(line)
 }
