@@ -27,7 +27,20 @@ func TestAgentNativeDeferral(t *testing.T) {
 }
 
 func TestGeminiInlineTranscription(t *testing.T) {
+	attempts := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("key") != "" {
+			t.Errorf("API key leaked into URL query string: %s", r.URL.String())
+		}
+		if r.Header.Get("x-goog-api-key") != "test-key" {
+			t.Errorf("missing x-goog-api-key header, got %q", r.Header.Get("x-goog-api-key"))
+		}
+		attempts++
+		if attempts == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("temporary overload"))
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		resp := map[string]any{
 			"candidates": []map[string]any{{
@@ -60,8 +73,49 @@ func TestGeminiInlineTranscription(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gemini transcribe: %v", err)
 	}
+	if attempts != 2 {
+		t.Fatalf("expected retry after 503 (2 attempts), got %d", attempts)
+	}
 	if res.Language != "en-ml" || len(res.Segments) != 1 || res.Summary == "" {
 		t.Fatalf("unexpected gemini result: %+v", res)
+	}
+}
+
+func TestGeminiResumableUploadAndDeleteCleanup(t *testing.T) {
+	deleted := false
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-goog-api-key") != "secret-key" {
+			t.Errorf("missing x-goog-api-key header on %s %s", r.Method, r.URL.Path)
+		}
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/upload/v1beta/files":
+			w.Header().Set("X-Goog-Upload-URL", srv.URL+"/upload-target")
+			w.WriteHeader(http.StatusOK)
+		case r.Method == http.MethodPost && r.URL.Path == "/upload-target":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"file":{"name":"files/abc123","uri":"https://example.invalid/files/abc123"}}`))
+		case r.Method == http.MethodDelete && r.URL.Path == "/v1beta/files/abc123":
+			deleted = true
+			w.WriteHeader(http.StatusOK)
+		default:
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	audioFile := filepath.Join(t.TempDir(), "large.m4a")
+	if err := os.WriteFile(audioFile, []byte("mock-large-bytes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	g := &Gemini{APIKey: "secret-key", Model: "gemini-2.5-flash", BaseURL: srv.URL, Client: srv.Client()}
+	uri, name, err := g.uploadResumable(context.Background(), srv.Client(), audioFile, "audio/mp4", 16)
+	if err != nil || uri == "" || name != "files/abc123" {
+		t.Fatalf("uploadResumable failed: uri=%q name=%q err=%v", uri, name, err)
+	}
+	g.deleteUploadedFile(srv.Client(), name)
+	if !deleted {
+		t.Fatalf("expected DELETE cleanup on /v1beta/files/abc123")
 	}
 }
 
