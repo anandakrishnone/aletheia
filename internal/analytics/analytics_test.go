@@ -145,4 +145,41 @@ func TestParseTimeFilterEndInclusive(t *testing.T) {
 	if got.Hour() != 23 || got.Minute() != 59 || got.Second() != 59 {
 		t.Fatalf("expected 23:59:59 inclusive end-of-day, got %v", got)
 	}
+
+	// Verify ParseTimeFilter forms and strict rejection of malformed suffixes like "7abcd".
+	if gotToday, err := ParseTimeFilter("today", now); err != nil || time.Unix(gotToday, 0).UTC().Hour() != 0 {
+		t.Fatalf("today filter unexpected: %d err=%v", gotToday, err)
+	}
+	if got7d, err := ParseTimeFilter("7d", now); err != nil || got7d != now.Add(-7*24*time.Hour).Unix() {
+		t.Fatalf("7d filter unexpected: %d err=%v", got7d, err)
+	}
+	if got24h, err := ParseTimeFilter("24h", now); err != nil || got24h != now.Add(-24*time.Hour).Unix() {
+		t.Fatalf("24h filter unexpected: %d err=%v", got24h, err)
+	}
+	if gotRFC, err := ParseTimeFilter("2026-11-10T10:30:00Z", now); err != nil || gotRFC == 0 {
+		t.Fatalf("RFC3339 filter unexpected: %d err=%v", gotRFC, err)
+	}
+	for _, bad := range []string{"7abcd", "-5d", "not-a-date", "0d"} {
+		if _, err := ParseTimeFilter(bad, now); err == nil {
+			t.Errorf("expected ParseTimeFilter(%q) to fail", bad)
+		}
+	}
+}
+
+func TestExportReportJSON(t *testing.T) {
+	ctx := context.Background()
+	st, p := seedTestStore(t)
+	defer st.Close()
+
+	rep, err := ExportReport(ctx, st, p, ExportOptions{Format: "json", OutputDir: t.TempDir(), Location: time.UTC})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(rep.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"person"`) || !strings.Contains(string(raw), `"stats"`) {
+		t.Fatalf("JSON export missing expected fields:\n%s", string(raw))
+	}
 }
