@@ -92,9 +92,9 @@ aletheia connect --agent auto
 </p>
 
 ```bash
-aletheia person add "Rahul Sharma" --wa-chat "Rahul Sharma" --call-match "Rahul Sharma,Rahul" --role "Co-founder"
-aletheia sync whatsapp --person "Rahul Sharma"              # via local waconnect (or --file chat.zip)
-aletheia sync calls --person "Rahul Sharma" --via adb       # pulls only Rahul's Samsung .m4a recordings
+aletheia person add "Rahul" --wa-chat "Rahul" --call-match "Rahul" --role "Co-founder"
+aletheia sync whatsapp --person "Rahul"         # via waconnect (or --file chat.zip)
+aletheia sync calls --person "Rahul" --via adb  # pulls only Rahul's Samsung .m4a calls
 ```
 
 <details>
@@ -245,39 +245,39 @@ WhatsApp chats (via `waconnect export -chat <name> -format json` or standard `.z
 **Setup & connect**
 
 ```bash
-aletheia connect --agent auto               # Auto-detect and wire all installed AI hosts
-aletheia connect --no-write --json          # Preview ready-to-paste MCP config snippets
-aletheia status                             # Check local DB totals and installed helpers
-aletheia version                            # Print installed binary version
-aletheia serve                              # Run the MCP server over stdio
+aletheia connect --agent auto       # Auto-detect and wire installed AI hosts
+aletheia connect --no-write --json  # Print ready-to-paste MCP config snippets
+aletheia status                     # Check local DB totals and local helpers
+aletheia version                    # Print installed binary version
+aletheia serve                      # Run the MCP server over stdio
 ```
 
 **Opt-in contacts**
 
 ```bash
-aletheia person add "Rahul" --phone "+919876543210" --role "Vendor"  # Opt in a contact
-aletheia person list                                                 # List contacts and counts
-aletheia person remove "Rahul" --delete-audio                        # Purge DB rows and audio
+aletheia person add "Rahul" --phone "+919876543210" --role "Vendor"
+aletheia person list                          # List opted-in contacts & counts
+aletheia person remove "Rahul" --delete-audio # Purge DB rows and local audio
 ```
 
 **Selective sync**
 
 ```bash
-aletheia sync whatsapp --person "Rahul"                              # Export via local waconnect
-aletheia sync whatsapp --person "Rahul" --file ./chat.zip            # Import .zip, .txt, or .json
-aletheia sync calls --person "Rahul" --via adb --dry-run             # Preview Samsung ADB matches
-aletheia sync calls --person "Rahul" --folder ~/Recordings/Call      # Scan a local recordings dir
+aletheia sync whatsapp --person "Rahul"                     # Export via waconnect
+aletheia sync whatsapp --person "Rahul" --file ./chat.zip   # Import .zip/.txt/.json
+aletheia sync calls --person "Rahul" --via adb --dry-run    # Preview ADB matches
+aletheia sync calls --person "Rahul" --folder ~/Recordings  # Scan local call dir
 ```
 
 **Transcription, query & export**
 
 ```bash
-aletheia transcribe --person "Rahul" --backend agent-native          # List pending .m4a paths
-aletheia transcribe --person "Rahul" --backend gemini                # Gemini API (code-mixed speech)
-aletheia transcribe --person "Rahul" --backend whisper               # Offline Whisper transcription
-aletheia stats --person "Rahul"                                      # Deterministic stats in terminal
-aletheia search --person "Rahul" "invoice"                           # Unified FTS5 search in terminal
-aletheia export --person "Rahul" --format md                         # Write Markdown or JSON dossier
+aletheia transcribe --person "Rahul" --backend agent-native # List pending .m4a
+aletheia transcribe --person "Rahul" --backend gemini       # Gemini API (multilingual)
+aletheia transcribe --person "Rahul" --backend whisper      # Offline Whisper CLI
+aletheia stats --person "Rahul"                             # Terminal stats
+aletheia search --person "Rahul" "invoice"                  # Unified FTS5 search
+aletheia export --person "Rahul" --format md                # Markdown or JSON dossier
 ```
 
 ## Build from Source
