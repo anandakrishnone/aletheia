@@ -202,3 +202,24 @@ func BenchmarkCheckClaim(b *testing.B) {
 	}
 	b.ReportMetric(float64(payloadBytes), "bytes/payload")
 }
+
+func BenchmarkGetTimeline(b *testing.B) {
+	_, cli, cleanup := seedBenchEnv(b)
+	defer cleanup()
+	ctx := context.Background()
+	var payloadBytes int
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		res, err := cli.CallTool(ctx, &sdkmcp.CallToolParams{
+			Name:      "get_timeline",
+			Arguments: map[string]any{"person": "Rahul Sharma", "limit": 25, "newest_first": true},
+		})
+		if err != nil || res.IsError {
+			b.Fatalf("err=%v res=%+v", err, res)
+		}
+		if i == 0 {
+			payloadBytes = len(res.Content[0].(*sdkmcp.TextContent).Text)
+		}
+	}
+	b.ReportMetric(float64(payloadBytes), "bytes/payload")
+}
