@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="aletheia emblem, Daylight">
+
+  <rect x="1" y="1" width="62" height="62" rx="16" fill="#FFFFFF" stroke="#D8DDE6" stroke-opacity="1" stroke-width="1"/>
+  <g transform="translate(12, 12)"><path d="M20 6.5 L9.2 32.2 A1.8 1.8 0 0 0 10.86 34.7 H13.8 A1.8 1.8 0 0 0 15.46 33.58 L20 22.1 Z" fill="#8A909C"/><path d="M20 6.5 L30.8 32.2 A1.8 1.8 0 0 1 29.14 34.7 H26.2 A1.8 1.8 0 0 1 24.54 33.58 L17.3 15.6 L20 6.5 Z" fill="#101114"/><rect x="13.8" y="24.2" width="12.4" height="3.2" rx="1.6" fill="#101114"/></g>
+</svg>
