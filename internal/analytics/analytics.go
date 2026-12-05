@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -1026,8 +1027,7 @@ func ParseTimeFilterEnd(raw string, now time.Time) (int64, error) {
 }
 
 func parsePositiveInt(s string) (int, error) {
-	var v int
-	_, err := fmt.Sscanf(s, "%d", &v)
+	v, err := strconv.Atoi(s)
 	if err != nil || v <= 0 {
 		return 0, fmt.Errorf("not positive int")
 	}
@@ -1169,20 +1169,6 @@ func truncateRunes(s string, max int) string {
 		return s
 	}
 	return string(r[:max]) + "…"
-}
-
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }
 
 var stopwords = map[string]bool{
